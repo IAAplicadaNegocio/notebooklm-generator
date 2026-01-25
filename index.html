@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Instrucciones Personalizadas (Custom GPT)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0c0c0f;
+            --bg-secondary: #141419;
+            --bg-tertiary: #1c1c24;
+            --bg-input: #0c0c0f;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+            --accent-glow: rgba(99, 102, 241, 0.15);
+            --accent-soft: rgba(99, 102, 241, 0.1);
+            --green: #10b981;
+            --green-glow: rgba(16, 185, 129, 0.15);
+            --orange: #f59e0b;
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --border: #27272a;
+            --border-hover: #3f3f46;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'DM Sans', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2.5rem 1.5rem;
+        }
+
+        /* Header */
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .header-icon {
+            width: 56px;
+            height: 56px;
+            background: var(--accent-glow);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.25rem;
+            font-size: 1.75rem;
+        }
+
+        .header h1 {
+            font-size: clamp(1.5rem, 4vw, 2rem);
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            letter-spacing: -0.02em;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1.05rem;
+            max-width: 540px;
+            margin: 0 auto;
+        }
+
+        /* Progress Steps */
+        .steps-nav {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-bottom: 2.5rem;
+            flex-wrap: wrap;
+        }
+
+        .step-indicator {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            transition: all 0.3s ease;
+        }
+
+        .step-indicator.active {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .step-indicator.completed {
+            background: var(--green-glow);
+            border-color: var(--green);
+            color: var(--green);
+        }
+
+        .step-number {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: currentColor;
+            color: var(--bg-primary);
+            border-radius: 50%;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .step-indicator.completed .step-number {
+            background: var(--green);
+        }
+
+        /* Form Card */
+        .form-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 2rem;
+            position: relative;
+        }
+
+        /* Steps */
+        .step {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .step.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .step-header {
+            margin-bottom: 1.75rem;
+        }
+
+        .step-header h2 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 0.35rem;
+        }
+
+        .step-header p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 0.6rem;
+        }
+
+        .form-label span {
+            color: var(--text-muted);
+            font-weight: 400;
+        }
+
+        /* Select Grid */
+        .select-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .select-option {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 1.25rem 1rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+
+        .select-option:hover {
+            border-color: var(--border-hover);
+            background: var(--bg-tertiary);
+        }
+
+        .select-option.selected {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .select-option-icon {
+            font-size: 1.5rem;
+            line-height: 1;
+        }
+
+        .select-option-label {
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .select-option-desc {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            line-height: 1.3;
+        }
+
+        /* Text Input */
+        .text-input {
+            width: 100%;
+            padding: 0.9rem 1rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        .text-input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .text-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        textarea.text-input {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        /* Checkbox Group */
+        .checkbox-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 0.6rem;
+        }
+
+        .checkbox-option {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.85rem 1rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .checkbox-option:hover {
+            border-color: var(--border-hover);
+        }
+
+        .checkbox-option.checked {
+            border-color: var(--accent);
+            background: var(--accent-soft);
+        }
+
+        .checkbox-box {
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--border-hover);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .checkbox-option.checked .checkbox-box {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .checkbox-box svg {
+            width: 12px;
+            height: 12px;
+            stroke: var(--bg-primary);
+            stroke-width: 3;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .checkbox-option.checked .checkbox-box svg {
+            opacity: 1;
+        }
+
+        .checkbox-label {
+            font-size: 0.9rem;
+        }
+
+        /* Navigation */
+        .step-nav {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.85rem 1.5rem;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border: none;
+            font-family: inherit;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Result Section */
+        .result-section {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .result-section.active {
+            display: block;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .result-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .result-title-icon {
+            width: 36px;
+            height: 36px;
+            background: var(--green-glow);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--green);
+        }
+
+        .result-title h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .copy-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.6rem 1rem;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: inherit;
+        }
+
+        .copy-btn:hover {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .copy-btn.copied {
+            background: var(--green-glow);
+            border-color: var(--green);
+            color: var(--green);
+        }
+
+        .result-output {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.85rem;
+            line-height: 1.7;
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .result-output::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .result-output::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .result-output::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        /* How to Use */
+        .how-to-use {
+            margin-top: 1.5rem;
+            padding: 1.25rem;
+            background: var(--accent-soft);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 12px;
+        }
+
+        .how-to-use h4 {
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .how-to-use ol {
+            margin: 0;
+            padding-left: 1.25rem;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        .how-to-use li {
+            margin-bottom: 0.35rem;
+        }
+
+        .how-to-use code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'DM Mono', monospace;
+            font-size: 0.8rem;
+        }
+
+        /* CTA */
+        .cta-section {
+            margin-top: 2rem;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, var(--bg-tertiary), var(--bg-secondary));
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            text-align: center;
+        }
+
+        .cta-section h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .cta-section p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        .cta-section .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            margin-top: 2.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .footer p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        .footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .container {
+                padding: 1.5rem 1rem;
+            }
+
+            .form-card {
+                padding: 1.5rem;
+            }
+
+            .select-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .checkbox-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .steps-nav {
+                gap: 0.4rem;
+            }
+
+            .step-indicator {
+                padding: 0.4rem 0.75rem;
+                font-size: 0.75rem;
+            }
+
+            .step-indicator .step-text {
+                display: none;
+            }
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            overflow-y: auto;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            max-width: 600px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: modalIn 0.3s ease;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.95) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal-header {
+            padding: 1.75rem 2rem 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .modal-header h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .modal-header p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 0.35rem;
+        }
+
+        .modal-close {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--text-muted);
+            transition: all 0.2s ease;
+            flex-shrink: 0;
+        }
+
+        .modal-close:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .modal-body {
+            padding: 1.5rem 2rem 2rem;
+        }
+
+        .gpt-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .gpt-item {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            padding: 1rem 1.25rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+        }
+
+        .gpt-item-icon {
+            font-size: 1.5rem;
+            width: 40px;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .gpt-item-content {
+            flex: 1;
+        }
+
+        .gpt-item-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: var(--text-primary);
+        }
+
+        .gpt-item-desc {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 0.15rem;
+        }
+
+        .contact-box {
+            background: var(--accent-soft);
+            border: 1px solid rgba(99, 102, 241, 0.25);
+            border-radius: 12px;
+            padding: 1.25rem;
+            text-align: center;
+        }
+
+        .contact-box h4 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .contact-box p {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .contact-email {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--accent);
+            color: white;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        .contact-email:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <div class="header-icon">⚡</div>
+            <h1>Generador de Instrucciones Personalizadas</h1>
+            <p>Configura tu perfil y obtén instrucciones optimizadas para NotebookLM, listas para copiar y pegar</p>
+        </header>
+
+        <nav class="steps-nav">
+            <div class="step-indicator active" data-step="1">
+                <span class="step-number">1</span>
+                <span class="step-text">Sector</span>
+            </div>
+            <div class="step-indicator" data-step="2">
+                <span class="step-number">2</span>
+                <span class="step-text">Perfil</span>
+            </div>
+            <div class="step-indicator" data-step="3">
+                <span class="step-number">3</span>
+                <span class="step-text">Fuentes</span>
+            </div>
+            <div class="step-indicator" data-step="4">
+                <span class="step-number">4</span>
+                <span class="step-text">Objetivos</span>
+            </div>
+            <div class="step-indicator" data-step="5">
+                <span class="step-number">5</span>
+                <span class="step-text">Formato</span>
+            </div>
+        </nav>
+
+        <div class="form-card">
+            <!-- Step 1: Sector -->
+            <div class="step active" data-step="1">
+                <div class="step-header">
+                    <h2>¿En qué sector trabajas?</h2>
+                    <p>Esto determina la terminología y frameworks de tus instrucciones</p>
+                </div>
+
+                <div class="select-grid" id="sectorGrid">
+                    <div class="select-option" data-value="medicina">
+                        <span class="select-option-icon">🏥</span>
+                        <span class="select-option-label">Medicina</span>
+                        <span class="select-option-desc">Práctica clínica, investigación</span>
+                    </div>
+                    <div class="select-option" data-value="pharma">
+                        <span class="select-option-icon">💊</span>
+                        <span class="select-option-label">Pharma</span>
+                        <span class="select-option-desc">Industria farmacéutica</span>
+                    </div>
+                    <div class="select-option" data-value="consulting-strategy">
+                        <span class="select-option-icon">🎯</span>
+                        <span class="select-option-label">Consultoría Estratégica</span>
+                        <span class="select-option-desc">Strategy, M&A advisory</span>
+                    </div>
+                    <div class="select-option" data-value="consulting-ops">
+                        <span class="select-option-icon">⚙️</span>
+                        <span class="select-option-label">Consultoría Operaciones</span>
+                        <span class="select-option-desc">Procesos, transformación</span>
+                    </div>
+                    <div class="select-option" data-value="finance">
+                        <span class="select-option-icon">📊</span>
+                        <span class="select-option-label">Finanzas / IB</span>
+                        <span class="select-option-desc">Banking, PE, corporate finance</span>
+                    </div>
+                    <div class="select-option" data-value="academia">
+                        <span class="select-option-icon">🎓</span>
+                        <span class="select-option-label">Academia</span>
+                        <span class="select-option-desc">Investigación, publicaciones</span>
+                    </div>
+                    <div class="select-option" data-value="legal">
+                        <span class="select-option-icon">⚖️</span>
+                        <span class="select-option-label">Legal</span>
+                        <span class="select-option-desc">Abogacía, compliance</span>
+                    </div>
+                    <div class="select-option" data-value="general">
+                        <span class="select-option-icon">🌐</span>
+                        <span class="select-option-label">Otro / General</span>
+                        <span class="select-option-desc">Uso versátil</span>
+                    </div>
+                </div>
+
+                <div class="step-nav">
+                    <div></div>
+                    <button class="btn btn-primary" id="nextBtn1" disabled>
+                        Siguiente
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 2: Profile -->
+            <div class="step" data-step="2">
+                <div class="step-header">
+                    <h2>Cuéntame sobre tu rol</h2>
+                    <p>Personaliza las instrucciones a tu contexto específico</p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Tu rol o cargo <span>(opcional pero recomendado)</span></label>
+                    <input type="text" class="text-input" id="roleInput" placeholder="Ej: Consultor Senior, Investigador Principal, Analista...">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Especialización o área de foco <span>(opcional)</span></label>
+                    <input type="text" class="text-input" id="specInput" placeholder="Ej: Oncología, M&A Tech, Machine Learning, Derecho mercantil...">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Idioma principal de trabajo</label>
+                    <div class="select-grid" id="langGrid" style="grid-template-columns: repeat(3, 1fr);">
+                        <div class="select-option selected" data-value="es">
+                            <span class="select-option-label">Español</span>
+                        </div>
+                        <div class="select-option" data-value="en">
+                            <span class="select-option-label">English</span>
+                        </div>
+                        <div class="select-option" data-value="both">
+                            <span class="select-option-label">Ambos</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-nav">
+                    <button class="btn btn-secondary" onclick="prevStep()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        Anterior
+                    </button>
+                    <button class="btn btn-primary" onclick="nextStep()">
+                        Siguiente
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 3: Sources -->
+            <div class="step" data-step="3">
+                <div class="step-header">
+                    <h2>¿Qué tipo de fuentes cargas habitualmente?</h2>
+                    <p>Selecciona todas las que apliquen</p>
+                </div>
+
+                <div class="checkbox-grid" id="sourcesGrid">
+                    <div class="checkbox-option" data-value="papers">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">📄 Papers / Artículos científicos</span>
+                    </div>
+                    <div class="checkbox-option" data-value="reports">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">📊 Informes y reportes</span>
+                    </div>
+                    <div class="checkbox-option" data-value="books">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">📚 Libros / Capítulos</span>
+                    </div>
+                    <div class="checkbox-option" data-value="presentations">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">📽️ Presentaciones / Slides</span>
+                    </div>
+                    <div class="checkbox-option" data-value="videos">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">🎥 Vídeos / YouTube</span>
+                    </div>
+                    <div class="checkbox-option" data-value="audio">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">🎙️ Podcasts / Audio</span>
+                    </div>
+                    <div class="checkbox-option" data-value="legal">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">📜 Documentos legales</span>
+                    </div>
+                    <div class="checkbox-option" data-value="technical">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">🔧 Documentación técnica</span>
+                    </div>
+                    <div class="checkbox-option" data-value="news">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">📰 Noticias / Artículos web</span>
+                    </div>
+                    <div class="checkbox-option" data-value="internal">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">🏢 Documentos internos</span>
+                    </div>
+                </div>
+
+                <div class="step-nav">
+                    <button class="btn btn-secondary" onclick="prevStep()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        Anterior
+                    </button>
+                    <button class="btn btn-primary" id="nextBtn3" disabled>
+                        Siguiente
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 4: Objectives -->
+            <div class="step" data-step="4">
+                <div class="step-header">
+                    <h2>¿Qué quieres lograr con NotebookLM?</h2>
+                    <p>Selecciona tus objetivos principales</p>
+                </div>
+
+                <div class="checkbox-grid" id="objectivesGrid">
+                    <div class="checkbox-option" data-value="synthesis">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">🔍 Sintetizar información compleja</span>
+                    </div>
+                    <div class="checkbox-option" data-value="compare">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">⚖️ Comparar múltiples fuentes</span>
+                    </div>
+                    <div class="checkbox-option" data-value="extract">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">📋 Extraer datos y evidencias</span>
+                    </div>
+                    <div class="checkbox-option" data-value="learn">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">📖 Aprender temas nuevos</span>
+                    </div>
+                    <div class="checkbox-option" data-value="prepare">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">🎯 Preparar reuniones/presentaciones</span>
+                    </div>
+                    <div class="checkbox-option" data-value="write">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">✍️ Crear contenido/documentos</span>
+                    </div>
+                    <div class="checkbox-option" data-value="research">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">🔬 Investigación sistemática</span>
+                    </div>
+                    <div class="checkbox-option" data-value="qa">
+                        <div class="checkbox-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 6L9 17l-5-5"/></svg></div>
+                        <span class="checkbox-label">❓ Q&A sobre documentos</span>
+                    </div>
+                </div>
+
+                <div class="step-nav">
+                    <button class="btn btn-secondary" onclick="prevStep()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        Anterior
+                    </button>
+                    <button class="btn btn-primary" id="nextBtn4" disabled>
+                        Siguiente
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 5: Format -->
+            <div class="step" data-step="5">
+                <div class="step-header">
+                    <h2>Preferencias de formato y estilo</h2>
+                    <p>Define cómo quieres que NotebookLM te responda</p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Nivel de detalle preferido</label>
+                    <div class="select-grid" id="detailGrid" style="grid-template-columns: repeat(3, 1fr);">
+                        <div class="select-option" data-value="concise">
+                            <span class="select-option-icon">⚡</span>
+                            <span class="select-option-label">Conciso</span>
+                            <span class="select-option-desc">Directo al punto</span>
+                        </div>
+                        <div class="select-option selected" data-value="balanced">
+                            <span class="select-option-icon">⚖️</span>
+                            <span class="select-option-label">Equilibrado</span>
+                            <span class="select-option-desc">Detalle moderado</span>
+                        </div>
+                        <div class="select-option" data-value="detailed">
+                            <span class="select-option-icon">📚</span>
+                            <span class="select-option-label">Exhaustivo</span>
+                            <span class="select-option-desc">Máximo detalle</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Tono de comunicación</label>
+                    <div class="select-grid" id="toneGrid" style="grid-template-columns: repeat(3, 1fr);">
+                        <div class="select-option" data-value="formal">
+                            <span class="select-option-icon">👔</span>
+                            <span class="select-option-label">Formal</span>
+                            <span class="select-option-desc">Profesional, académico</span>
+                        </div>
+                        <div class="select-option selected" data-value="professional">
+                            <span class="select-option-icon">💼</span>
+                            <span class="select-option-label">Profesional</span>
+                            <span class="select-option-desc">Claro y directo</span>
+                        </div>
+                        <div class="select-option" data-value="casual">
+                            <span class="select-option-icon">💬</span>
+                            <span class="select-option-label">Conversacional</span>
+                            <span class="select-option-desc">Accesible, cercano</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Requisitos especiales <span>(opcional)</span></label>
+                    <textarea class="text-input" id="customInput" placeholder="Ej: Siempre incluir citas con número de página, usar formato bullet points, incluir nivel de evidencia..."></textarea>
+                </div>
+
+                <div class="step-nav">
+                    <button class="btn btn-secondary" onclick="prevStep()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+                        Anterior
+                    </button>
+                    <button class="btn btn-primary" onclick="generateInstructions()">
+                        Generar instrucciones
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Result -->
+            <div class="result-section" id="resultSection">
+                <div class="result-header">
+                    <div class="result-title">
+                        <div class="result-title-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+                        </div>
+                        <h3>Tus Personalized Instructions</h3>
+                    </div>
+                    <button class="copy-btn" id="copyBtn" onclick="copyToClipboard()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                        <span>Copiar</span>
+                    </button>
+                </div>
+
+                <div class="result-output" id="resultOutput"></div>
+
+                <div class="how-to-use">
+                    <h4>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+                        Cómo usar estas instrucciones
+                    </h4>
+                    <ol>
+                        <li>Abre <strong>NotebookLM</strong> y entra en tu notebook</li>
+                        <li>Haz clic en <code>Notebook settings</code> (⚙️ arriba a la derecha)</li>
+                        <li>Pega las instrucciones en el campo <code>Personalized Instructions</code></li>
+                        <li>Guarda y ¡listo! El notebook ya responderá según tu perfil</li>
+                    </ol>
+                </div>
+
+                <div class="cta-section">
+                    <h4>¿Quieres prompts aún más potentes?</h4>
+                    <p>Los GPTs especializados generan instrucciones avanzadas y prompts específicos para cada output de NotebookLM</p>
+                    <button class="btn btn-primary" onclick="openGptModal()">
+                        Explorar GPTs especializados
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3"/></svg>
+                    </button>
+                </div>
+
+                <div class="step-nav" style="border-top: none; padding-top: 0;">
+                    <button class="btn btn-secondary" onclick="restart()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                        Empezar de nuevo
+                    </button>
+                    <button class="btn btn-primary" onclick="editConfig()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                        Modificar configuración
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <footer class="footer">
+            <p>Creado por <a href="mailto:jlopez@tallerformacion.com">Francisco Javier López Martín</a></p>
+        </footer>
+    </div>
+
+    <!-- Modal GPTs -->
+    <div class="modal-overlay" id="gptModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h3>GPTs Especializados para NotebookLM</h3>
+                    <p>Asistentes avanzados por especialidad</p>
+                </div>
+                <button class="modal-close" onclick="closeGptModal()">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="gpt-list">
+                    <div class="gpt-item">
+                        <span class="gpt-item-icon">🌐</span>
+                        <div class="gpt-item-content">
+                            <div class="gpt-item-name">GPT NotebookLM General</div>
+                            <div class="gpt-item-desc">Versión versátil para cualquier sector y tipo de contenido</div>
+                        </div>
+                    </div>
+                    <div class="gpt-item">
+                        <span class="gpt-item-icon">👨‍⚕️</span>
+                        <div class="gpt-item-content">
+                            <div class="gpt-item-name">GPT NotebookLM Medicina</div>
+                            <div class="gpt-item-desc">Práctica clínica, diagnóstico, medicina basada en evidencia</div>
+                        </div>
+                    </div>
+                    <div class="gpt-item">
+                        <span class="gpt-item-icon">💊</span>
+                        <div class="gpt-item-content">
+                            <div class="gpt-item-name">GPT NotebookLM Pharma</div>
+                            <div class="gpt-item-desc">Drug development, regulatory affairs, market access</div>
+                        </div>
+                    </div>
+                    <div class="gpt-item">
+                        <span class="gpt-item-icon">🎯</span>
+                        <div class="gpt-item-content">
+                            <div class="gpt-item-name">GPT NotebookLM Strategic Consulting</div>
+                            <div class="gpt-item-desc">Estrategia corporativa, análisis competitivo, frameworks</div>
+                        </div>
+                    </div>
+                    <div class="gpt-item">
+                        <span class="gpt-item-icon">⚙️</span>
+                        <div class="gpt-item-content">
+                            <div class="gpt-item-name">GPT NotebookLM Operations Consulting</div>
+                            <div class="gpt-item-desc">Procesos, Lean, Six Sigma, transformación operativa</div>
+                        </div>
+                    </div>
+                    <div class="gpt-item">
+                        <span class="gpt-item-icon">📊</span>
+                        <div class="gpt-item-content">
+                            <div class="gpt-item-name">GPT NotebookLM Finance & IB</div>
+                            <div class="gpt-item-desc">M&A, valoración, due diligence, private equity</div>
+                        </div>
+                    </div>
+                    <div class="gpt-item">
+                        <span class="gpt-item-icon">🎓</span>
+                        <div class="gpt-item-content">
+                            <div class="gpt-item-name">GPT NotebookLM Academic Research</div>
+                            <div class="gpt-item-desc">Investigación, revisión de literatura, publicaciones científicas</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="contact-box">
+                    <h4>¿Te interesa algún GPT?</h4>
+                    <p>Escríbeme indicando qué especialidad necesitas y te envío el acceso</p>
+                    <a href="mailto:jlopez@tallerformacion.com?subject=Solicitud%20GPT%20NotebookLM" class="contact-email">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><path d="M22 6l-10 7L2 6"/></svg>
+                        jlopez@tallerformacion.com
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentStep = 1;
+        const totalSteps = 5;
+        let formData = {
+            sector: null,
+            role: '',
+            specialization: '',
+            language: 'es',
+            sources: [],
+            objectives: [],
+            detailLevel: 'balanced',
+            tone: 'professional',
+            custom: ''
+        };
+
+        // Sector-specific content
+        const sectorContent = {
+            'medicina': {
+                name: 'Medicina',
+                terminology: 'terminología médica especializada (CIE-10, SNOMED)',
+                frameworks: 'medicina basada en evidencia, niveles de recomendación (GRADE)',
+                context: 'práctica clínica y toma de decisiones médicas',
+                extras: 'Cuando cites estudios, incluye: diseño del estudio, tamaño muestral, y nivel de evidencia.'
+            },
+            'pharma': {
+                name: 'Pharma',
+                terminology: 'terminología farmacéutica y regulatoria (FDA, EMA)',
+                frameworks: 'drug development lifecycle, farmacovigilancia',
+                context: 'industria farmacéutica y desarrollo de medicamentos',
+                extras: 'Distingue claramente entre fases de desarrollo (preclínico, Fase I-IV) y contexto regulatorio.'
+            },
+            'consulting-strategy': {
+                name: 'Consultoría Estratégica',
+                terminology: 'lenguaje de consultoría estratégica (value creation, market sizing, competitive moat)',
+                frameworks: 'frameworks estratégicos (Porter, BCG Matrix, McKinsey 7S, MECE)',
+                context: 'consultoría de estrategia y análisis competitivo',
+                extras: 'Estructura las respuestas de forma hypothesis-driven. Prioriza insights accionables sobre descripción.'
+            },
+            'consulting-ops': {
+                name: 'Consultoría de Operaciones',
+                terminology: 'terminología operacional (lead time, throughput, OEE)',
+                frameworks: 'frameworks operacionales (Lean, Six Sigma, SCOR, Value Stream Mapping)',
+                context: 'mejora de procesos y transformación operativa',
+                extras: 'Cuantifica impactos cuando sea posible. Identifica quick wins vs. iniciativas estructurales.'
+            },
+            'finance': {
+                name: 'Finanzas / Investment Banking',
+                terminology: 'terminología financiera (EBITDA, múltiplos, DCF, IRR)',
+                frameworks: 'frameworks de valoración y análisis financiero',
+                context: 'finanzas corporativas, M&A y análisis de inversiones',
+                extras: 'Incluye métricas cuantitativas específicas. Distingue entre datos históricos y proyecciones.'
+            },
+            'academia': {
+                name: 'Investigación Académica',
+                terminology: 'lenguaje académico y científico riguroso',
+                frameworks: 'metodología de investigación y revisión sistemática de literatura',
+                context: 'investigación académica y producción científica',
+                extras: 'Cita siempre las fuentes con precisión. Distingue entre hallazgos establecidos y áreas de debate.'
+            },
+            'legal': {
+                name: 'Legal',
+                terminology: 'terminología jurídica precisa',
+                frameworks: 'análisis legal y argumentación jurídica',
+                context: 'práctica legal y análisis normativo',
+                extras: 'Referencia artículos y jurisprudencia específica cuando aplique. Distingue entre normativa y doctrina.'
+            },
+            'general': {
+                name: 'General',
+                terminology: 'lenguaje claro y profesional',
+                frameworks: 'estructuras lógicas y analíticas',
+                context: 'análisis de información y síntesis de conocimiento',
+                extras: 'Adapta el nivel de tecnicismo al contenido de las fuentes.'
+            }
+        };
+
+        // Initialize event listeners
+        document.addEventListener('DOMContentLoaded', () => {
+            // Sector selection
+            setupSingleSelect('sectorGrid', (value) => {
+                formData.sector = value;
+                document.getElementById('nextBtn1').disabled = false;
+            });
+
+            // Language selection
+            setupSingleSelect('langGrid', (value) => {
+                formData.language = value;
+            });
+
+            // Detail level selection
+            setupSingleSelect('detailGrid', (value) => {
+                formData.detailLevel = value;
+            });
+
+            // Tone selection
+            setupSingleSelect('toneGrid', (value) => {
+                formData.tone = value;
+            });
+
+            // Sources checkboxes
+            setupMultiSelect('sourcesGrid', (values) => {
+                formData.sources = values;
+                document.getElementById('nextBtn3').disabled = values.length === 0;
+            });
+
+            // Objectives checkboxes
+            setupMultiSelect('objectivesGrid', (values) => {
+                formData.objectives = values;
+                document.getElementById('nextBtn4').disabled = values.length === 0;
+            });
+
+            // Next button for step 1
+            document.getElementById('nextBtn1').addEventListener('click', nextStep);
+            document.getElementById('nextBtn3').addEventListener('click', nextStep);
+            document.getElementById('nextBtn4').addEventListener('click', nextStep);
+        });
+
+        function setupSingleSelect(gridId, callback) {
+            const grid = document.getElementById(gridId);
+            const options = grid.querySelectorAll('.select-option');
+            
+            options.forEach(option => {
+                option.addEventListener('click', () => {
+                    options.forEach(o => o.classList.remove('selected'));
+                    option.classList.add('selected');
+                    callback(option.dataset.value);
+                });
+            });
+        }
+
+        function setupMultiSelect(gridId, callback) {
+            const grid = document.getElementById(gridId);
+            const options = grid.querySelectorAll('.checkbox-option');
+            
+            options.forEach(option => {
+                option.addEventListener('click', () => {
+                    option.classList.toggle('checked');
+                    const checked = grid.querySelectorAll('.checkbox-option.checked');
+                    const values = Array.from(checked).map(o => o.dataset.value);
+                    callback(values);
+                });
+            });
+        }
+
+        function nextStep() {
+            if (currentStep < totalSteps) {
+                // Capture text inputs from step 2
+                if (currentStep === 2) {
+                    formData.role = document.getElementById('roleInput').value;
+                    formData.specialization = document.getElementById('specInput').value;
+                }
+
+                document.querySelector(`.step[data-step="${currentStep}"]`).classList.remove('active');
+                document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.remove('active');
+                document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.add('completed');
+                
+                currentStep++;
+                
+                document.querySelector(`.step[data-step="${currentStep}"]`).classList.add('active');
+                document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.add('active');
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 1) {
+                document.querySelector(`.step[data-step="${currentStep}"]`).classList.remove('active');
+                document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.remove('active');
+                
+                currentStep--;
+                
+                document.querySelector(`.step[data-step="${currentStep}"]`).classList.remove('completed');
+                document.querySelector(`.step[data-step="${currentStep}"]`).classList.add('active');
+                document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.add('active');
+            }
+        }
+
+        function generateInstructions() {
+            // Capture final inputs
+            formData.custom = document.getElementById('customInput').value;
+            
+            const sector = sectorContent[formData.sector];
+            const langText = formData.language === 'es' ? 'español' : 
+                            formData.language === 'en' ? 'inglés' : 'español e inglés según el contexto';
+            
+            // Build role context
+            let roleContext = '';
+            if (formData.role) {
+                roleContext = `Soy ${formData.role}`;
+                if (formData.specialization) {
+                    roleContext += ` especializado en ${formData.specialization}`;
+                }
+                roleContext += '. ';
+            } else if (formData.specialization) {
+                roleContext = `Mi área de especialización es ${formData.specialization}. `;
+            }
+
+            // Build detail level text
+            const detailText = {
+                'concise': 'Sé conciso y directo. Prioriza brevedad sobre exhaustividad.',
+                'balanced': 'Equilibra profundidad y concisión. Desarrolla los puntos importantes sin extenderte innecesariamente.',
+                'detailed': 'Proporciona análisis exhaustivo. Incluye matices, excepciones y contexto amplio.'
+            }[formData.detailLevel];
+
+            // Build tone text
+            const toneText = {
+                'formal': 'formal y académico',
+                'professional': 'profesional y directo',
+                'casual': 'conversacional y accesible'
+            }[formData.tone];
+
+            // Build objectives text
+            const objectiveMap = {
+                'synthesis': 'sintetizar información compleja',
+                'compare': 'comparar y contrastar múltiples fuentes',
+                'extract': 'extraer datos y evidencias específicas',
+                'learn': 'explicar conceptos de forma didáctica',
+                'prepare': 'preparar contenido para reuniones y presentaciones',
+                'write': 'asistir en la creación de documentos',
+                'research': 'apoyar investigación sistemática',
+                'qa': 'responder preguntas específicas sobre el contenido'
+            };
+            const objectivesText = formData.objectives.map(o => objectiveMap[o]).join(', ');
+
+            // Generate the instructions
+            const instructions = `## CONTEXTO
+${roleContext}Trabajo en el ámbito de ${sector.context}. Utiliza ${sector.terminology} cuando sea apropiado.
+
+## OBJETIVO
+Mi objetivo principal al usar este notebook es: ${objectivesText}.
+
+## ESTILO Y FORMATO
+- Responde siempre en ${langText}
+- Usa un tono ${toneText}
+- ${detailText}
+- Estructura las respuestas con claridad: usa encabezados, listas o tablas cuando mejoren la comprensión
+- Aplica ${sector.frameworks} cuando sea relevante para estructurar el análisis
+
+## CITACIÓN DE FUENTES
+- Cita SIEMPRE las fuentes específicas de este notebook que respaldan cada afirmación
+- Si no hay información suficiente en las fuentes para responder, indícalo claramente
+- Distingue entre lo que dicen las fuentes y cualquier inferencia o conexión que hagas
+
+## COMPORTAMIENTO
+- ${sector.extras}
+- Cuando haga preguntas ambiguas, pide clarificación antes de asumir
+- Si identificas contradicciones entre fuentes, señálalas explícitamente${formData.custom ? `
+
+## REQUISITOS ADICIONALES
+${formData.custom}` : ''}`;
+
+            // Show result
+            document.querySelector(`.step[data-step="${currentStep}"]`).classList.remove('active');
+            document.querySelector(`.step-indicator[data-step="${currentStep}"]`).classList.add('completed');
+            document.getElementById('resultSection').classList.add('active');
+            document.getElementById('resultOutput').textContent = instructions;
+            document.querySelector('.steps-nav').style.display = 'none';
+        }
+
+        function copyToClipboard() {
+            const text = document.getElementById('resultOutput').textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.getElementById('copyBtn');
+                btn.classList.add('copied');
+                btn.innerHTML = `
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>
+                    <span>¡Copiado!</span>
+                `;
+                setTimeout(() => {
+                    btn.classList.remove('copied');
+                    btn.innerHTML = `
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                        <span>Copiar</span>
+                    `;
+                }, 2000);
+            });
+        }
+
+        function restart() {
+            // Reset form data
+            formData = {
+                sector: null,
+                role: '',
+                specialization: '',
+                language: 'es',
+                sources: [],
+                objectives: [],
+                detailLevel: 'balanced',
+                tone: 'professional',
+                custom: ''
+            };
+            currentStep = 1;
+
+            // Reset UI
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.querySelector('.step[data-step="1"]').classList.add('active');
+            document.getElementById('resultSection').classList.remove('active');
+            document.querySelector('.steps-nav').style.display = 'flex';
+
+            // Reset step indicators
+            document.querySelectorAll('.step-indicator').forEach((ind, i) => {
+                ind.classList.remove('active', 'completed');
+                if (i === 0) ind.classList.add('active');
+            });
+
+            // Reset selections
+            document.querySelectorAll('.select-option').forEach(o => o.classList.remove('selected'));
+            document.querySelectorAll('.checkbox-option').forEach(o => o.classList.remove('checked'));
+            
+            // Set defaults
+            document.querySelector('#langGrid .select-option[data-value="es"]').classList.add('selected');
+            document.querySelector('#detailGrid .select-option[data-value="balanced"]').classList.add('selected');
+            document.querySelector('#toneGrid .select-option[data-value="professional"]').classList.add('selected');
+
+            // Reset inputs
+            document.getElementById('roleInput').value = '';
+            document.getElementById('specInput').value = '';
+            document.getElementById('customInput').value = '';
+
+            // Disable next buttons
+            document.getElementById('nextBtn1').disabled = true;
+            document.getElementById('nextBtn3').disabled = true;
+            document.getElementById('nextBtn4').disabled = true;
+        }
+
+        function editConfig() {
+            document.getElementById('resultSection').classList.remove('active');
+            document.querySelector('.steps-nav').style.display = 'flex';
+            
+            // Go back to step 5 (format)
+            currentStep = 5;
+            document.querySelectorAll('.step-indicator').forEach((ind, i) => {
+                ind.classList.remove('active', 'completed');
+                if (i < 4) ind.classList.add('completed');
+                if (i === 4) ind.classList.add('active');
+            });
+            document.querySelector('.step[data-step="5"]').classList.add('active');
+        }
+
+        // Modal functions
+        function openGptModal() {
+            document.getElementById('gptModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeGptModal() {
+            document.getElementById('gptModal').classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        // Close modal on overlay click
+        document.getElementById('gptModal').addEventListener('click', (e) => {
+            if (e.target === document.getElementById('gptModal')) {
+                closeGptModal();
+            }
+        });
+
+        // Close modal on Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeGptModal();
+            }
+        });
+    </script>
+</body>
+</html>
