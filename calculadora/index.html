@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora de ROI y coste de inacción</title>
+<meta name="description" content="Calcula el retorno real de comprar un software, una máquina o un servicio, con los costes que suelen olvidarse, y cuánto cuesta esperar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="cabecera">
+  <div class="ancho">
+    <h1>¿Compensa comprarlo? ¿Y cuánto cuesta esperar?</h1>
+    <p>ROI y coste de inacción con todos los gastos, también los que no salen en el presupuesto.</p>
+    <div class="mandos">
+      <fieldset class="grupo"><legend>¿Qué se compra?</legend><div class="segmento" id="tipos"></div></fieldset>
+      <fieldset class="grupo"><legend>Detalle</legend><div class="segmento">
+        <label><input type="radio" name="modo" value="rapido" checked><span>Rápido</span></label>
+        <label><input type="radio" name="modo" value="completo"><span>Completo</span></label>
+      </div></fieldset>
+    </div>
+  </div>
+</header>
+
+<main class="ancho rejilla">
+  <form id="datos" autocomplete="off">
+    <p class="aviso" id="avisoEjemplo">Estás viendo un ejemplo con datos ficticios. <button type="button" class="enlace" id="vaciar">Empezar con los míos</button></p>
+    <label class="cliente" for="cliente">Cliente o proyecto <i>(opcional)</i><input id="cliente" maxlength="80"></label>
+
+    <section><h2>1. Lo que cuesta el problema</h2>
+      <p class="ayuda">Al mes. Rellena solo lo que aplique, con cifras del cliente.</p>
+      <div id="problema"></div>
+    </section>
+    <section><h2>2. Lo que ofreces</h2><div id="solucion"></div></section>
+    <section><h2>3. Costes que suelen olvidarse</h2>
+      <p class="ayuda" id="ayudaCostes"></p>
+      <div id="ocultos"></div>
+    </section>
+    <section data-completo><h2>4. Supuestos</h2>
+      <p class="ayuda">Son puntos de partida, no medias del mercado. Cámbialos si tienes un dato mejor.</p>
+      <div id="supuestos"></div>
+    </section>
+    <p class="privado">Los datos se guardan solo en este navegador. No se envían a ningún sitio. <button type="button" class="enlace" id="borrar">Borrar todo</button></p>
+  </form>
+
+  <section class="resultado" id="resultado" aria-label="Resultado"></section>
+</main>
+
+<div class="resumenMovil"><span id="mini"></span><a href="#resultado">Ver resultado</a></div>
+<footer class="ancho pie">Orientación para preparar una decisión de compra. No incluye impuestos ni financiación, y no sustituye a un análisis financiero.</footer>
+<script src="motor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

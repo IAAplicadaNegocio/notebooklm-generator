@@ -1,0 +1,46 @@
+// Uso: node --test calculadora/pruebas/motor.test.js
+const test = require('node:test'), assert = require('node:assert');
+const { TIPOS, calcular, partidas } = require('../motor.js');
+const cerca = (a, b, m = .5) => assert.ok(Math.abs(a - b) <= m, `${a} ≠ ${b}`);
+const cero = (tipo) => Object.fromEntries(partidas(tipo).map((p) => [p.id, 0]));
+const limpio = { implantacion: 0, arranque: 0, adopcion: 100, conversion: 100, subida: 0, imprevistos: 0, erosion: 0, tasa: 0, anos: 1, espera: 6 };
+
+test('caso calculado a mano: sin costes ocultos ni descuentos', () => {
+  // Pierde 1.000/mes, evita 50 % = 500/mes; cuesta 1.200 + 100/mes. En 12 meses: 6.000 - 2.400.
+  const r = calcular('software', { ...limpio, gasto: 1000, evita: 50, precio: 1200, cuota: 100 }, cero('software'));
+  const b = r.escenarios.base;
+  cerca(b.beneficio, 6000); cerca(b.coste, 2400); cerca(b.roi, 150); assert.equal(b.recupera, 3); cerca(b.van, 3600);
+  cerca(r.coi, 2400); // esperar 6 meses: se pierden 6 × 500 y se ahorran 6 cuotas de 100
+  cerca(r.equilibrio, 20, .01); // 2.400 / 12.000
+});
+test('el VAN descuenta con la tasa mensual equivalente a la anual', () => {
+  const r = calcular('software', { ...limpio, tasa: 10, anos: 5, gasto: 10000, evita: 100, precio: 100000 }, cero('software'));
+  const i = 1.1 ** (1 / 12) - 1, esperado = -100000 / (1 + i) + 10000 * (1 - (1 + i) ** -60) / i;
+  cerca(r.escenarios.base.van, esperado);
+});
+test('arranque, adopción, conversión y erosión reducen el beneficio', () => {
+  const con = (x) => calcular('servicio', { ...limpio, anos: 2, horas: 100, costeHora: 10, evita: 100, precio: 1, ...x }, cero('servicio')).escenarios.base;
+  cerca(con({}).beneficio, 24000); cerca(con({ adopcion: 50 }).beneficio, 12000); cerca(con({ conversion: 25 }).beneficio, 6000); cerca(con({ conversion: 25 }).libre, 18000);
+  cerca(con({ erosion: 50 }).beneficio, 18000); cerca(con({ arranque: 4 }).beneficio, 22500); cerca(con({ implantacion: 4 }).beneficio, 20000);
+});
+test('si no compensa, no hay coste de inacción', () => {
+  const r = calcular('software', { gasto: 100, evita: 50, precio: 50000, cuota: 1000, usuarios: 10, costeHora: 20 });
+  assert.equal(r.veredicto, 'no'); assert.equal(r.coi, null); assert.equal(r.equilibrio, null);
+});
+test('escenarios ordenados y sin valores rotos en los tres ejemplos', () => {
+  for (const [k, t] of Object.entries(TIPOS)) {
+    const r = calcular(k, t.ejemplo), e = r.escenarios;
+    assert.ok(e.prudente.van < e.base.van && e.base.van < e.favorable.van, k);
+    assert.ok(r.tipica.roi > e.base.roi, k);
+    assert.doesNotMatch(JSON.stringify(r), /NaN|Infinity/);
+    if (process.env.VER) console.log(k, Object.entries(e).map(([n, x]) => `${n}: ROI ${x.roi.toFixed(0)} rec ${x.recupera} VAN ${x.van.toFixed(0)} coste ${x.coste.toFixed(0)}`), 'coi', r.coi, 'eq', r.equilibrio, 'tip', r.tipica.roi, r.alertas);
+  }
+});
+test('datos vacíos o absurdos no rompen el cálculo', () => {
+  for (const k of Object.keys(TIPOS)) for (const x of [{}, { precio: -5, evita: 900, anos: 99, espera: 999, implantacion: 500 }]) assert.doesNotMatch(JSON.stringify(calcular(k, x)), /NaN|Infinity/);
+  assert.equal(calcular('software', {}).veredicto, 'faltan');
+});
+test('un importe escrito por el usuario sustituye a la estimación', () => {
+  const r = calcular('software', TIPOS.software.ejemplo, { integracion: 1, formacion: 0 });
+  assert.equal(r.c.integracion, 1); assert.equal(r.c.formacion, 0); assert.equal(r.estimado, r.totalPartidas - 2);
+});
