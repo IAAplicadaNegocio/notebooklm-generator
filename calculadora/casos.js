@@ -13,7 +13,7 @@ globalThis.CASOS = {
     relato: ['«La etiquetadora se para unas 20 horas al mes. Cada hora parada son 380 €.»', '«Salen 240 envases mal etiquetados al mes. Rehacer cada uno cuesta 18 €.»', '«Dedicamos 90 horas al mes a vigilarla y corregirla, a 26 €. La usan 6 personas. Este año no toca; quizá el que viene.»'],
     propuesta: 'Tu oferta: 135.000 €. Funciona en 7 meses y evita el 60 % del problema. El cliente quiere esperar 12 meses.',
     v: { costeHora: 26, usuarios: 6, horas: 90, errores: 240, costeError: 18, paradas: 20, costeParada: 380, precio: 135000, cuota: 0, evita: 60, implantacion: 7, espera: 12 },
-    leccion: 'Es rentable si todo sale bien, pero en el caso prudente se pierde mucho. Antes de firmar hay que comprobar dos cosas: cuántas horas se para de verdad y si evitar el 60 % es realista.',
+    leccion: 'Sale bien sobre el papel, pero basta que un par de cosas se tuerzan para perder dinero. Antes de firmar hay que comprobar dos cosas: cuántas horas se para de verdad y si evitar el 60 % es realista.',
     prueba: ['Baja al 45 % lo que evita.', { evita: 45 }],
   },
   distribuidora: {

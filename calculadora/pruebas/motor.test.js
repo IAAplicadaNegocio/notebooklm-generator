@@ -57,7 +57,14 @@ test('renting: los costes salen del valor del equipo y no hay reventa', () => {
 });
 test('cada caso enseña un veredicto distinto y su cambio hace lo que promete', () => {
   const C = require('../casos.js'), ver = (k, x) => calcular(C[k].tipo, { ...C[k].v, ...x }).veredicto;
-  assert.deepEqual(Object.keys(C).map((k) => [ver(k), ver(k, C[k].prueba[1])]), [['si', 'depende'], ['depende', 'no'], ['no', 'depende']]);
+  assert.deepEqual(Object.keys(C).map((k) => [ver(k), ver(k, C[k].prueba[1])]), [['si', 'depende'], ['dudoso', 'no'], ['no', 'dudoso']]);
+});
+test('la simulación es estable y confirmar datos reduce la variación', () => {
+  for (const [k, t] of Object.entries(TIPOS)) {
+    const a = calcular(k, t.ejemplo).sim, b = calcular(k, t.ejemplo).sim; assert.deepEqual(a, b);
+    const ok = Object.fromEntries(['horas', 'errores', 'ventas', 'paradas', 'gasto', 'evita', 'implantacion', 'precio'].map((x) => [x, true])), c = calcular(k, t.ejemplo, {}, ok).sim;
+    assert.ok(c.alto - c.bajo < a.alto - a.bajo, k); assert.ok(a.bajo < a.roi && a.roi < a.alto);
+  }
 });
 test('un importe escrito por el usuario sustituye a la estimación', () => {
   const r = calcular('software', TIPOS.software.ejemplo, { integracion: 1, formacion: 0 });

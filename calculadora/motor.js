@@ -137,7 +137,35 @@ const ESCENARIOS = {
   favorable: { ajusta: (v) => ({ ...v, evita: Math.min(100, v.evita * 1.1), adopcion: Math.min(100, v.adopcion * 1.1), ingresos: v.ingresos * 1.1 }), kInicial: 1 },
 };
 
-function calcular(tipo, entrada, editados) {
+/* Simulación: repite la compra variando a la vez los datos y los supuestos.
+   Los márgenes son criterio propio y tiran a pesimistas: los proyectos se tuercen más que mejoran.
+   Lo confirmado varía menos. La semilla es fija para que el mismo caso dé siempre el mismo resultado. */
+const VECES = 1000;
+function simular(tipo, v, editados = {}, ok = {}) {
+  let s = 7;
+  const azar = () => (s = s * 16807 % 2147483647) / 2147483647;
+  const varia = (min, max) => { const u = azar(), f = (1 - min) / (max - min); return u < f ? min + Math.sqrt(u * (max - min) * (1 - min)) : max - Math.sqrt((1 - u) * (max - min) * (max - 1)); };
+  let mal = 0; const rois = [];
+  for (let i = 0; i < VECES; i++) {
+    const x = { ...v };
+    for (const k of ['horas', 'errores', 'ventas', 'paradas', 'gasto']) { const f = varia(.6, 1.2); if (!ok[k]) x[k] *= f; }
+    x.evita = Math.min(100, v.evita * (ok.evita ? varia(.85, 1.1) : varia(.5, 1.15)));
+    x.adopcion = Math.min(100, v.adopcion * varia(.6, 1.15));
+    x.conversion = Math.min(100, v.conversion * varia(.01, 2));
+    x.implantacion = Math.round(v.implantacion * (ok.implantacion ? varia(.9, 1.3) : varia(.8, 2)));
+    x.ingresos *= ok.ingresos ? varia(.85, 1.1) : varia(.5, 1.15);
+    const fp = varia(.95, 1.4); if (!ok.precio) x.precio *= fp;
+    const c = costes(tipo, v, editados);
+    for (const p of partidas(tipo)) { const f = varia(.7, 1.6), g = varia(.95, 1.1); c[p.id] *= p.id === 'residual' ? 2 - (typeof editados[p.id] === 'number' ? g : f) : typeof editados[p.id] === 'number' ? g : f; }
+    const r = medir(flujos(tipo, x, c), v.tasa);
+    if (r.van < 0) mal++;
+    rois.push(r.roi ?? 0);
+  }
+  rois.sort((a, b) => a - b);
+  return { veces: VECES, mal: mal / VECES, roi: rois[VECES / 2], bajo: rois[VECES * .1], alto: rois[VECES * .9] };
+}
+
+function calcular(tipo, entrada, editados, ok) {
   const v = completar(tipo, entrada), c = costes(tipo, v, editados), t = TIPOS[tipo], p = perdidas(v);
   const correr = (vv, op) => medir(flujos(tipo, vv, c, op), v.tasa);
   const esc = Object.fromEntries(Object.entries(ESCENARIOS).map(([k, e]) => [k, correr(e.ajusta(v), e)]));
@@ -185,11 +213,12 @@ function calcular(tipo, entrada, editados) {
 
   const lista = [...t.iniciales, ...t.mensuales, t.salida];
   const estimado = lista.reduce((s, x) => typeof (editados || {})[x.id] === 'number' ? s : s + 1, 0);
-  const veredicto = !hay || (v.precio + v.cuota === 0) || (tipo === 'equipo' && valor(v) === 0) ? 'faltan' : b.van <= 0 ? 'no' : esc.prudente.van > 0 ? 'si' : 'depende';
-  return { v, c, perdidas: p, escenarios: esc, coi, equilibrio, riesgo, tipica, alertas, veredicto, estimado, totalPartidas: lista.length };
+  const sim = simular(tipo, v, editados, ok);
+  const veredicto = !hay || (v.precio + v.cuota === 0) || (tipo === 'equipo' && valor(v) === 0) ? 'faltan' : b.van <= 0 ? 'no' : sim.mal > .5 ? 'dudoso' : esc.prudente.van > 0 && sim.mal <= .25 ? 'si' : 'depende';
+  return { v, c, perdidas: p, escenarios: esc, coi, equilibrio, riesgo, tipica, alertas, veredicto, sim, estimado, totalPartidas: lista.length };
 }
 
-const M = { TIPOS, CAMPOS, GENERALES, partidas, completar, calcular };
+const M = { TIPOS, VECES, CAMPOS, GENERALES, partidas, completar, calcular };
 globalThis.MOTOR = M;
 if (typeof module !== 'undefined') module.exports = M;
 })();

@@ -1,5 +1,5 @@
 (() => {
-const { TIPOS, GENERALES, partidas, calcular } = MOTOR;
+const { TIPOS, VECES, GENERALES, partidas, calcular } = MOTOR;
 const $ = (s) => document.querySelector(s), CLAVE = 'calculadora-roi-coi-v1';
 
 /* ---------- Números en formato español ---------- */
@@ -37,6 +37,7 @@ const SOLUCION = () => [
   ...(e.tipo === 'equipo' ? [{ id: 'valorEquipo', texto: 'Valor del equipo, solo si es renting', pregunta: 'Sirve para estimar instalación, energía y seguro. Con compra, déjalo vacío.', campos: [['valorEquipo', 'Valor', '€']], sinEstado: true }] : []),
   { id: 'evita', texto: 'Parte del problema que evita', pregunta: 'Apóyate en un caso real. Casi nunca es el 100 %.', campos: [['evita', 'Reducción', '%']] },
   { id: 'implantacion', texto: 'Meses hasta que funciona', pregunta: 'Desde la firma hasta el primer uso real.', campos: [['implantacion', 'Meses', 'meses']] },
+  { id: 'anos', texto: 'Años que se usará', pregunta: 'De 1 a 10. Hasta que toque cambiarlo o renegociarlo. Influye mucho: no lo alargues para que salga mejor.', campos: [['anos', 'Años', 'años']], sinEstado: true },
   { id: 'usuarios', texto: 'Personas afectadas', pregunta: '¿Cuántas personas tendrán que aprender a trabajar de otra forma?', campos: [['usuarios', 'Personas', '']] },
   { id: 'costeHora', texto: 'Coste por hora del equipo', pregunta: 'Con seguridad social, no el salario neto.', campos: [['costeHora', 'Coste', '€/h']] },
   { id: 'espera', texto: 'Si no decide ahora, ¿cuánto esperará?', pregunta: 'Para calcular el coste de inacción.', campos: [['espera', 'Meses', 'meses']], sinEstado: true },
@@ -45,7 +46,7 @@ const SUPUESTOS = [
   ['adopcion', 'Personas que la usarán de verdad', '%'], ['arranque', 'Meses hasta el rendimiento pleno, ya en uso', 'meses'],
   ['conversion', 'Horas ahorradas que se convierten en dinero', '%'], ['imprevistos', 'Margen para imprevistos', '%'],
   ['subida', 'Subida anual de precios', '%'], ['erosion', 'Efecto que se pierde cada año', '%'],
-  ['crecimiento', 'Crecimiento anual del problema', '%'], ['anos', 'Años de análisis (de 1 a 10)', 'años'], ['tasa', 'Coste anual del dinero (tasa de descuento)', '%'],
+  ['crecimiento', 'Crecimiento anual del problema', '%'], ['tasa', 'Coste anual del dinero (tasa de descuento)', '%'],
 ];
 const deBase = (k) => k in TIPOS[e.tipo].supuestos ? TIPOS[e.tipo].supuestos[k] : GENERALES[k];
 const valor = (k) => e.v[k] ?? deBase(k);
@@ -75,12 +76,13 @@ const modo = () => document.querySelectorAll('[data-completo]').forEach((x) => {
 
 /* ---------- Resultado ---------- */
 const meses = (m) => m === null ? 'Nunca' : m < 24 ? `${m} ${m === 1 ? 'mes' : 'meses'}` : `${nf(1).format(m / 12)} años`;
-const TITULOS = { faltan: 'Faltan datos', si: 'Compensa, incluso en el caso prudente', depende: 'Compensa, pero con riesgo', no: 'No compensa con estos datos' };
+const TITULOS = { faltan: 'Faltan datos', si: 'Compensa, incluso en el caso prudente', depende: 'Compensa, pero con riesgo', dudoso: 'Solo compensa si todo sale bien', no: 'No compensa con estos datos' };
 function explicacion(r) {
   const b = r.escenarios.base, eq = r.equilibrio;
   if (r.veredicto === 'faltan') return e.tipo === 'equipo' && r.v.cuota > 0 && !r.v.precio && !r.v.valorEquipo ? 'Si es renting, indica también el valor del equipo.' : 'Indica al menos una pérdida y el precio de la solución.';
   if (r.veredicto === 'no' && b.neto > 0) return `Se recupera el dinero, pero rinde menos que el ${pct(r.v.tasa)} anual que se le exige. Tendría que evitar al menos el ${pct(Math.ceil(eq))} del problema.`;
   if (r.veredicto === 'no') return eq === null ? 'Ni evitando todo el problema se recupera la inversión. Revisa el alcance o el precio.' : `Tendría que evitar al menos el ${pct(Math.ceil(eq))} del problema, y has puesto el ${pct(r.v.evita)}.`;
+  if (r.veredicto === 'dudoso') return `Sobre el papel gana ${euros(b.neto)} en ${r.v.anos} ${r.v.anos === 1 ? 'año' : 'años'}, pero en más de la mitad de las simulaciones no compensa. Confirma los datos antes de decidir.`;
   if (r.veredicto === 'depende') return `Gana ${euros(b.neto)} en ${r.v.anos} ${r.v.anos === 1 ? 'año' : 'años'} si todo va como esperas. Si hay más coste, retraso y menos uso, se pierde dinero.`;
   return `Gana ${euros(b.neto)} en ${r.v.anos} ${r.v.anos === 1 ? 'año' : 'años'} y sigue siendo rentable aunque haya más coste, retraso y menos uso.`;
 }
@@ -88,12 +90,19 @@ function confirmados() {
   const visibles = [...PROBLEMA.filter((f) => f.campos.some(([k]) => valor(k) > 0)), ...SOLUCION().filter((f) => !f.sinEstado)];
   return [visibles.filter((f) => e.ok[f.id]).length, visibles.length];
 }
+function frecuencia(p) {
+  if (p < .01) return 'Casi nunca sale mal';
+  if (p > .99) return 'Casi siempre sale mal';
+  if (p < .05) return 'Sale mal menos de 1 de cada 10 veces';
+  if (p >= .95) return 'Sale mal más de 9 de cada 10 veces';
+  return `Sale mal ${Math.round(p * 10)} de cada 10 veces`;
+}
 let ultimo = null;
 function pintarResultado() {
-  const r = ultimo = calcular(e.tipo, e.v, e.editados), { prudente: p, base: b, favorable: f } = r.escenarios, caja = $('#resultado');
+  const r = ultimo = calcular(e.tipo, e.v, e.editados, e.ok), { prudente: p, base: b, favorable: f } = r.escenarios, caja = $('#resultado');
   const [ok, total] = confirmados(), anos = `${r.v.anos} ${r.v.anos === 1 ? 'año' : 'años'}`;
   const tapado = CASOS[e.caso] && !e.voto;
-  $('#mini').textContent = tapado ? 'Decide primero si comprarías' : r.veredicto === 'faltan' ? TITULOS.faltan : `ROI ${pct(r.escenarios.base.roi ?? 0)} · Inacción ${r.coi === null ? '—' : euros(r.coi)}`;
+  $('#mini').textContent = tapado ? 'Decide primero si comprarías' : r.veredicto === 'faltan' ? TITULOS.faltan : `ROI ${pct(r.escenarios.base.roi ?? 0)} · ${frecuencia(r.sim.mal).replace(' veces', '')}`;
   document.querySelector('.resumenMovil a').hidden = !!tapado;
   if (tapado) { caja.innerHTML = '<div class="tapado"><h2>Resultado oculto</h2><p>Responde arriba si comprarías y lo verás.</p></div>'; return; }
   if (r.veredicto === 'faltan') { caja.innerHTML = `<div class="veredicto"><h2>${TITULOS.faltan}</h2><p>${explicacion(r)}</p></div>`; return; }
@@ -112,12 +121,15 @@ function pintarResultado() {
     <div class="cifra"><span>Se recupera en</span><strong>${meses(b.recupera)}</strong><small>Contando la implantación</small></div>
     <div class="cifra"><span>Para no perder, debe evitar</span><strong>${r.equilibrio === null ? 'Más del 100 %' : pct(Math.ceil(r.equilibrio))}</strong><small>del problema. Has previsto el ${pct(r.v.evita)}</small></div>
   </div>
-  <div class="bloque"><h3>Tres escenarios</h3><div class="scroll"><table><thead><tr><th></th><th scope="col">Prudente</th><th scope="col">Realista</th><th scope="col">Favorable</th></tr></thead><tbody>
+  <div class="bloque simulacion"><h3>${frecuencia(r.sim.mal)}</h3>
+    <div class="puntos" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i${i < Math.round(r.sim.mal * 10) ? ' class="mal"' : ''}></i>`).join('')}</div>
+    <p class="ayuda">Son ${nf(0).format(VECES)} compras simuladas, variando a la vez datos, costes, plazos y uso. «Mal» es rendir menos del ${pct(r.v.tasa)} anual. ROI central: <b>${pct(r.sim.roi)}</b>; en 8 de cada 10, entre ${pct(r.sim.bajo)} y ${pct(r.sim.alto)}. Los márgenes son orientativos. Cuantos más datos confirmes, menos varía.</p></div>
+  <div class="bloque"><h3>Tres escenarios</h3><div class="scroll"><table><thead><tr><th></th><th scope="col">Prudente</th><th scope="col">Según lo previsto</th><th scope="col">Favorable</th></tr></thead><tbody>
     ${linea('Beneficio', 'beneficio', euros)}${linea('Coste total', 'coste', euros)}${linea('ROI', 'roi', pct)}${linea('Se recupera en', 'recupera', meses)}${linea('Valor actual (VAN)', 'van', euros)}
   </tbody></table></div></div>
   <div class="bloque"><h3>Dinero acumulado, mes a mes</h3>
-    <div class="leyenda"><span><i style="background:var(--azul)"></i>Realista</span><span><i style="background:var(--naranja)"></i>Prudente</span></div>
-    <div class="grafico"><svg id="linea" role="img" aria-label="Dinero acumulado mes a mes en los escenarios realista y prudente. El desglose por años tiene las cifras."></svg><div class="globo" hidden></div></div></div>
+    <div class="leyenda"><span><i style="background:var(--azul)"></i>Según lo previsto</span><span><i style="background:var(--naranja)"></i>Prudente</span></div>
+    <div class="grafico"><svg id="linea" role="img" aria-label="Dinero acumulado mes a mes en los escenarios previsto y prudente. El desglose por años tiene las cifras."></svg><div class="globo" hidden></div></div></div>
   <div class="bloque"><h3>Qué puede estropearlo</h3><p class="ayuda">Valor que se pierde si algo sale peor.</p>
     ${r.riesgo.slice(0, 4).map((x) => `<div class="barra"><div><span>${x.texto}</span><b>−${euros(x.cae)}</b></div><i style="width:${x.cae / mayor * 100}%"></i></div>`).join('')}</div>
   <p class="soloImpreso ayuda">${ok} de ${total} datos confirmados. ${r.estimado} de ${r.totalPartidas} costes adicionales son estimaciones.</p>
@@ -135,7 +147,7 @@ function pintarResultado() {
     <tr><th scope="row">Coste de salida</th><td>${euros(r.c.salida)}</td></tr>
     ${t.residual ? `<tr><th scope="row">Valor de reventa</th><td>${euros(r.c.residual)}</td></tr>` : ''}
     <tr><th scope="row">Evita × la usan × horas que son dinero</th><td>${pct(r.v.evita)} × ${pct(r.v.adopcion)} × ${pct(r.v.conversion)}</td></tr></tbody></table>
-    <table><thead><tr><th scope="col">Acumulado</th><th scope="col">Realista</th><th scope="col">Prudente</th></tr></thead><tbody>${Array.from({ length: r.v.anos }, (_, i) => `<tr><th scope="row">Año ${i + 1}</th><td>${n(b.acumulado[(i + 1) * 12], euros)}</td><td>${n(p.acumulado[(i + 1) * 12], euros)}</td></tr>`).join('')}</tbody></table></div>
+    <table><thead><tr><th scope="col">Acumulado</th><th scope="col">Según lo previsto</th><th scope="col">Prudente</th></tr></thead><tbody>${Array.from({ length: r.v.anos }, (_, i) => `<tr><th scope="row">Año ${i + 1}</th><td>${n(b.acumulado[(i + 1) * 12], euros)}</td><td>${n(p.acumulado[(i + 1) * 12], euros)}</td></tr>`).join('')}</tbody></table></div>
     <p class="ayuda">El coste de inacción reparte el valor actual del proyecto en partes mensuales iguales y cuenta las de los meses de espera. Por eso nunca supera el valor del proyecto. El último factor solo se aplica a las horas ahorradas.</p></details>
   <button type="button" class="boton noImprimir" id="imprimir">Imprimir o guardar en PDF</button>`;
   $('#tituloImpreso').textContent = `${t.nombre}: ROI y coste de inacción${e.cliente ? ` · ${e.cliente}` : ''}${e.ejemplo ? ' · Ejemplo ficticio' : ''}`;
@@ -145,14 +157,14 @@ function pintarResultado() {
 
 /* ---------- Casos de prueba ---------- */
 const VOTOS = { si: 'Sí, compraría', depende: 'Solo con garantías', no: 'No compraría' };
-const SALIDA = { si: 'compensa, incluso en el caso prudente', depende: 'compensa, pero con riesgo', no: 'no compensa' };
+const SALIDA = { si: 'compensa, incluso en el caso prudente', depende: 'compensa, pero con riesgo', dudoso: 'solo compensa si todo sale bien', no: 'no compensa' };
 function pintarCaso() {
   $('#casos').innerHTML = Object.entries(CASOS).map(([k, c]) => `<button type="button" data-caso="${k}" aria-pressed="${k === e.caso}">${c.nombre}</button>`).join('');
   const c = CASOS[e.caso], caja = $('#caso'); caja.hidden = !c; if (!c) return;
   // La respuesta sale siempre de los datos originales del caso, aunque luego se cambien.
   const r = calcular(c.tipo, c.v), q = calcular(c.tipo, { ...c.v, ...c.prueba[1] }), b = r.escenarios.base;
   caja.innerHTML = `<h3 style="margin:0">${c.titulo} · ${c.oferta}</h3><p class="ayuda">Empresa ficticia. Esto te cuenta el cliente:</p><blockquote>${c.relato.map((t) => `<p>${t}</p>`).join('')}</blockquote><p><b>${c.propuesta}</b></p>`
-    + (e.voto ? `<div class="votoFin" role="status"><p><b>Tú: «${VOTOS[e.voto]}». La calculadora: ${SALIDA[r.veredicto]}${e.voto === r.veredicto ? '. Coincidís.' : '.'}</b></p>
+    + (e.voto ? `<div class="votoFin" role="status"><p><b>Tú: «${VOTOS[e.voto]}». La calculadora: ${SALIDA[r.veredicto]}${e.voto === (r.veredicto === 'dudoso' ? 'depende' : r.veredicto) ? '. Coincidís.' : '.'}</b></p>
       <p>El ROI sale en ${pct(b.roi)}. Con la cuenta habitual, sin costes ocultos, saldría en ${pct(r.tipica.roi)}. ${c.leccion}</p>
       <p><b>Ahora cambia algo:</b> ${c.prueba[0]} El resultado ${q.veredicto === r.veredicto ? 'sigue siendo' : 'pasa a'} «${TITULOS[q.veredicto].toLowerCase()}», con un ROI de ${pct(q.escenarios.base.roi)}.${q.veredicto === 'no' && q.escenarios.base.roi > 0 ? ` Se recupera el dinero, pero rinde menos que el ${pct(q.v.tasa)} anual que se le exige.` : ''} <button type="button" class="enlace" data-cambio>Probarlo</button> <button type="button" class="enlace" data-original>Volver a los datos originales</button></p></div>`
     : `<p style="margin-top:18px"><b>Si fueras el cliente, ¿lo comprarías?</b> Decide antes de ver el resultado.</p><div class="votos">${Object.entries(VOTOS).map(([k, t]) => `<button type="button" data-voto="${k}">${t}</button>`).join('')}</div>`);
@@ -191,7 +203,7 @@ $('#resultado').addEventListener('pointermove', (ev) => {
   if (!svg || !escala) { globo.hidden = true; $('#guia')?.setAttribute('visibility', 'hidden'); return; }
   const { I, D, W, n, x, b, p } = escala, px = ev.clientX - svg.getBoundingClientRect().left, m = Math.min(n, Math.max(0, Math.round((px - I) / (W - I - D) * n)));
   const g = $('#guia'); g.setAttribute('x1', x(m)); g.setAttribute('x2', x(m)); g.setAttribute('visibility', 'visible');
-  globo.hidden = false; globo.innerHTML = `<b>Mes ${m}</b><br>Realista: ${euros(b[m])}<br>Prudente: ${euros(p[m])}`;
+  globo.hidden = false; globo.innerHTML = `<b>Mes ${m}</b><br>Previsto: ${euros(b[m])}<br>Prudente: ${euros(p[m])}`;
   globo.style.left = `${Math.min(W - globo.offsetWidth, Math.max(0, x(m) + (px > W / 2 ? -globo.offsetWidth - 10 : 10)))}px`;
 });
 $('#resultado').addEventListener('pointerleave', () => { const g = document.querySelector('.globo'); if (g) g.hidden = true; $('#guia')?.setAttribute('visibility', 'hidden'); });
@@ -234,7 +246,7 @@ document.querySelector('.mandos').addEventListener('change', (ev) => {
     e.caso = e.voto = null;
     // Conserva los datos del cliente; los supuestos y costes ocultos dependen del tipo.
     for (const [k] of SUPUESTOS) if (k in TIPOS[value].supuestos) delete e.v[k];
-    delete e.v.implantacion; e.tipo = value; e.editados = {};
+    delete e.v.implantacion; delete e.v.anos; e.tipo = value; e.editados = {};
   }
   guardar(); pintarFormulario(); pintarResultado(); pintarCaso();
 });
