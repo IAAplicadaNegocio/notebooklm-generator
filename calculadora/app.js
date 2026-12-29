@@ -16,7 +16,7 @@ function leerNumero(t) {
 const escribir = (n) => n === null || n === undefined ? '' : nf(2).format(n);
 
 /* ---------- Estado ---------- */
-const nuevo = (tipo = 'software') => ({ tipo, modo: 'rapido', ejemplo: true, cliente: '', v: { ...TIPOS[tipo].ejemplo }, editados: {}, ok: {} });
+const nuevo = (tipo = 'software') => ({ tipo, modo: 'rapido', ejemplo: true, caso: null, voto: null, cliente: '', v: { ...TIPOS[tipo].ejemplo }, editados: {}, ok: {} });
 let e = nuevo();
 try { const g = JSON.parse(localStorage.getItem(CLAVE)); if (g && TIPOS[g.tipo] && g.v && g.editados && g.ok) e = { ...nuevo(g.tipo), ...g }; } catch {}
 const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(e)); } catch {} };
@@ -25,8 +25,8 @@ const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(e)); } 
 const PROBLEMA = [
   { id: 'horas', texto: 'Tiempo perdido', pregunta: '¿Cuántas horas dedica el equipo a esto cada mes?', campos: [['horas', 'Horas', 'h/mes']] },
   { id: 'errores', texto: 'Errores', pregunta: '¿Cuántos hay al mes y qué cuesta resolver cada uno?', campos: [['errores', 'Errores', 'al mes'], ['costeError', 'Coste de cada uno', '€']] },
-  { id: 'ventas', texto: 'Ventas perdidas', pregunta: '¿Cuántas se pierden al mes? Usa el margen, no la facturación.', campos: [['ventas', 'Operaciones', 'al mes'], ['margenVenta', 'Margen de cada una', '€']] },
-  { id: 'paradas', texto: 'Paradas', pregunta: '¿Cuántas horas se para la actividad y qué cuesta cada una?', campos: [['paradas', 'Horas paradas', 'h/mes'], ['costeParada', 'Coste por hora', '€']] },
+  { id: 'ventas', texto: 'Ventas perdidas', pregunta: '¿Cuántas se pierden del todo y podríais atender? Usa el margen, no la facturación.', campos: [['ventas', 'Operaciones', 'al mes'], ['margenVenta', 'Margen de cada una', '€']] },
+  { id: 'paradas', texto: 'Paradas', pregunta: '¿Cuántas horas se para la actividad? Coste sin los sueldos que ya hayas contado.', campos: [['paradas', 'Horas paradas', 'h/mes'], ['costeParada', 'Coste por hora', '€']] },
   { id: 'gasto', texto: 'Gasto evitable', pregunta: '¿Qué pagáis por culpa del problema? Horas extra, urgencias, sanciones…', campos: [['gasto', 'Importe', '€/mes']] },
   { id: 'sustituye', texto: 'Lo que dejaría de pagar', pregunta: '¿Qué herramienta o contrato actual se cancelaría?', campos: [['sustituye', 'Importe', '€/mes']], completo: true },
   { id: 'ingresos', texto: 'Margen de ventas nuevas', pregunta: '¿Qué margen adicional aportaría? Sé prudente.', campos: [['ingresos', 'Margen', '€/mes']], completo: true },
@@ -34,6 +34,7 @@ const PROBLEMA = [
 const SOLUCION = () => [
   { id: 'precio', texto: TIPOS[e.tipo].precio, pregunta: 'De tu oferta.', campos: [['precio', 'Pago único', '€']] },
   { id: 'cuota', texto: TIPOS[e.tipo].cuota, pregunta: 'De tu oferta. Cero si no hay.', campos: [['cuota', 'Cada mes', '€']] },
+  ...(e.tipo === 'equipo' ? [{ id: 'valorEquipo', texto: 'Valor del equipo, solo si es renting', pregunta: 'Sirve para estimar instalación, energía y seguro. Con compra, déjalo vacío.', campos: [['valorEquipo', 'Valor', '€']], sinEstado: true }] : []),
   { id: 'evita', texto: 'Parte del problema que evita', pregunta: 'Apóyate en un caso real. Casi nunca es el 100 %.', campos: [['evita', 'Reducción', '%']] },
   { id: 'implantacion', texto: 'Meses hasta que funciona', pregunta: 'Desde la firma hasta el primer uso real.', campos: [['implantacion', 'Meses', 'meses']] },
   { id: 'usuarios', texto: 'Personas afectadas', pregunta: '¿Cuántas personas tendrán que aprender a trabajar de otra forma?', campos: [['usuarios', 'Personas', '']] },
@@ -54,7 +55,7 @@ const fila = (f) => `<div class="fila"${f.completo ? ' data-completo' : ''}><b>$
 function pintarFormulario() {
   $('#tipos').innerHTML = Object.entries(TIPOS).map(([k, t]) => `<label><input type="radio" name="tipo" value="${k}"${k === e.tipo ? ' checked' : ''}><span>${t.nombre}</span></label>`).join('');
   document.querySelector(`[name=modo][value=${e.modo}]`).checked = true;
-  $('#cliente').value = e.cliente; $('#avisoEjemplo').hidden = !e.ejemplo;
+  $('#cliente').value = e.cliente; $('#avisoEjemplo').hidden = !e.ejemplo; $('#avisoEjemplo').firstChild.textContent = e.caso ? 'Estos son los datos del caso. ' : 'Estás viendo un ejemplo con datos ficticios. ';
   $('#problema').innerHTML = PROBLEMA.map(fila).join('');
   $('#solucion').innerHTML = SOLUCION().map(fila).join('');
   $('#supuestos').innerHTML = SUPUESTOS.map(([k, t, u]) => `<div class="coste"><label for="c-${k}">${t}</label>${entrada(k, u, valor(k))}</div>`).join('');
@@ -77,7 +78,8 @@ const meses = (m) => m === null ? 'Nunca' : m < 24 ? `${m} ${m === 1 ? 'mes' : '
 const TITULOS = { faltan: 'Faltan datos', si: 'Compensa, incluso en el caso prudente', depende: 'Compensa, pero con riesgo', no: 'No compensa con estos datos' };
 function explicacion(r) {
   const b = r.escenarios.base, eq = r.equilibrio;
-  if (r.veredicto === 'faltan') return 'Indica al menos una pérdida y el precio de la solución.';
+  if (r.veredicto === 'faltan') return e.tipo === 'equipo' && r.v.cuota > 0 && !r.v.precio && !r.v.valorEquipo ? 'Si es renting, indica también el valor del equipo.' : 'Indica al menos una pérdida y el precio de la solución.';
+  if (r.veredicto === 'no' && b.neto > 0) return `Se recupera el dinero, pero rinde menos que el ${pct(r.v.tasa)} anual que se le exige. Tendría que evitar al menos el ${pct(Math.ceil(eq))} del problema.`;
   if (r.veredicto === 'no') return eq === null ? 'Ni evitando todo el problema se recupera la inversión. Revisa el alcance o el precio.' : `Tendría que evitar al menos el ${pct(Math.ceil(eq))} del problema, y has puesto el ${pct(r.v.evita)}.`;
   if (r.veredicto === 'depende') return `Gana ${euros(b.neto)} en ${r.v.anos} ${r.v.anos === 1 ? 'año' : 'años'} si todo va como esperas. Si hay más coste, retraso y menos uso, se pierde dinero.`;
   return `Gana ${euros(b.neto)} en ${r.v.anos} ${r.v.anos === 1 ? 'año' : 'años'} y sigue siendo rentable aunque haya más coste, retraso y menos uso.`;
@@ -90,13 +92,16 @@ let ultimo = null;
 function pintarResultado() {
   const r = ultimo = calcular(e.tipo, e.v, e.editados), { prudente: p, base: b, favorable: f } = r.escenarios, caja = $('#resultado');
   const [ok, total] = confirmados(), anos = `${r.v.anos} ${r.v.anos === 1 ? 'año' : 'años'}`;
-  $('#mini').textContent = r.veredicto === 'faltan' ? TITULOS.faltan : `ROI ${pct(r.escenarios.base.roi ?? 0)} · Inacción ${r.coi === null ? '—' : euros(r.coi)}`;
+  const tapado = CASOS[e.caso] && !e.voto;
+  $('#mini').textContent = tapado ? 'Decide primero si comprarías' : r.veredicto === 'faltan' ? TITULOS.faltan : `ROI ${pct(r.escenarios.base.roi ?? 0)} · Inacción ${r.coi === null ? '—' : euros(r.coi)}`;
+  document.querySelector('.resumenMovil a').hidden = !!tapado;
+  if (tapado) { caja.innerHTML = '<div class="tapado"><h2>Resultado oculto</h2><p>Responde arriba si comprarías y lo verás.</p></div>'; return; }
   if (r.veredicto === 'faltan') { caja.innerHTML = `<div class="veredicto"><h2>${TITULOS.faltan}</h2><p>${explicacion(r)}</p></div>`; return; }
   const n = (x, fmt) => x === null ? '—' : `<span class="${x < 0 ? 'neg' : ''}">${fmt(x)}</span>`;
   const linea = (t, k, fmt) => `<tr><th scope="row">${t}</th>${[p, b, f].map((x) => `<td>${fmt === meses ? meses(x[k]) : n(x[k], fmt)}</td>`).join('')}</tr>`;
   const mayor = Math.max(...r.riesgo.map((x) => x.cae), 1);
   const abierto = caja.querySelector('#desglose')?.open, scroll = caja.scrollTop;
-  const coi = r.coi === null ? ['No aplica', 'Si no compensa comprar, esperar no cuesta dinero'] : r.v.espera === 0 ? ['0 €', 'Has indicado que decide ahora'] : r.coi < 1 ? ['0 €', 'Con estos datos, esperar no le perjudica'] : [euros(r.coi), `Valor que pierde si espera ${r.v.espera} ${r.v.espera === 1 ? 'mes' : 'meses'}, unos ${euros(r.coi / r.v.espera)} al mes`];
+  const coi = r.coi === null ? ['No aplica', 'Si no compensa comprar, esperar no cuesta dinero'] : r.v.espera === 0 ? ['0 €', 'Has indicado que decide ahora'] : r.coi < 1 ? ['0 €', 'Con estos datos, esperar no le perjudica'] : [euros(r.coi), `Lo que deja de ganar si espera ${r.v.espera} ${r.v.espera === 1 ? 'mes' : 'meses'}, ya restado lo que cuesta la solución`];
   const t = TIPOS[e.tipo], suma = (l) => l.reduce((s, x) => s + r.c[x.id], 0);
   caja.innerHTML = `
   <div class="soloImpreso"><h1 id="tituloImpreso"></h1></div>
@@ -131,12 +136,35 @@ function pintarResultado() {
     ${t.residual ? `<tr><th scope="row">Valor de reventa</th><td>${euros(r.c.residual)}</td></tr>` : ''}
     <tr><th scope="row">Evita × la usan × horas que son dinero</th><td>${pct(r.v.evita)} × ${pct(r.v.adopcion)} × ${pct(r.v.conversion)}</td></tr></tbody></table>
     <table><thead><tr><th scope="col">Acumulado</th><th scope="col">Realista</th><th scope="col">Prudente</th></tr></thead><tbody>${Array.from({ length: r.v.anos }, (_, i) => `<tr><th scope="row">Año ${i + 1}</th><td>${n(b.acumulado[(i + 1) * 12], euros)}</td><td>${n(p.acumulado[(i + 1) * 12], euros)}</td></tr>`).join('')}</tbody></table></div>
-    <p class="ayuda">El coste de inacción es el valor actual de decidir hoy menos el de decidir más tarde, en el mismo plazo. El último factor solo se aplica a las horas ahorradas.</p></details>
+    <p class="ayuda">El coste de inacción reparte el valor actual del proyecto en partes mensuales iguales y cuenta las de los meses de espera. Por eso nunca supera el valor del proyecto. El último factor solo se aplica a las horas ahorradas.</p></details>
   <button type="button" class="boton noImprimir" id="imprimir">Imprimir o guardar en PDF</button>`;
   $('#tituloImpreso').textContent = `${t.nombre}: ROI y coste de inacción${e.cliente ? ` · ${e.cliente}` : ''}${e.ejemplo ? ' · Ejemplo ficticio' : ''}`;
   caja.scrollTop = scroll;
   dibujar();
 }
+
+/* ---------- Casos de prueba ---------- */
+const VOTOS = { si: 'Sí, compraría', depende: 'Solo con garantías', no: 'No compraría' };
+const SALIDA = { si: 'compensa, incluso en el caso prudente', depende: 'compensa, pero con riesgo', no: 'no compensa' };
+function pintarCaso() {
+  $('#casos').innerHTML = Object.entries(CASOS).map(([k, c]) => `<button type="button" data-caso="${k}" aria-pressed="${k === e.caso}">${c.nombre}</button>`).join('');
+  const c = CASOS[e.caso], caja = $('#caso'); caja.hidden = !c; if (!c) return;
+  // La respuesta sale siempre de los datos originales del caso, aunque luego se cambien.
+  const r = calcular(c.tipo, c.v), q = calcular(c.tipo, { ...c.v, ...c.prueba[1] }), b = r.escenarios.base;
+  caja.innerHTML = `<h3 style="margin:0">${c.titulo} · ${c.oferta}</h3><p class="ayuda">Empresa ficticia. Esto te cuenta el cliente:</p><blockquote>${c.relato.map((t) => `<p>${t}</p>`).join('')}</blockquote><p><b>${c.propuesta}</b></p>`
+    + (e.voto ? `<div class="votoFin" role="status"><p><b>Tú: «${VOTOS[e.voto]}». La calculadora: ${SALIDA[r.veredicto]}${e.voto === r.veredicto ? '. Coincidís.' : '.'}</b></p>
+      <p>El ROI sale en ${pct(b.roi)}. Con la cuenta habitual, sin costes ocultos, saldría en ${pct(r.tipica.roi)}. ${c.leccion}</p>
+      <p><b>Ahora cambia algo:</b> ${c.prueba[0]} El resultado ${q.veredicto === r.veredicto ? 'sigue siendo' : 'pasa a'} «${TITULOS[q.veredicto].toLowerCase()}», con un ROI de ${pct(q.escenarios.base.roi)}.${q.veredicto === 'no' && q.escenarios.base.roi > 0 ? ` Se recupera el dinero, pero rinde menos que el ${pct(q.v.tasa)} anual que se le exige.` : ''} <button type="button" class="enlace" data-cambio>Probarlo</button> <button type="button" class="enlace" data-original>Volver a los datos originales</button></p></div>`
+    : `<p style="margin-top:18px"><b>Si fueras el cliente, ¿lo comprarías?</b> Decide antes de ver el resultado.</p><div class="votos">${Object.entries(VOTOS).map(([k, t]) => `<button type="button" data-voto="${k}">${t}</button>`).join('')}</div>`);
+}
+const cargarCaso = (k, cambios = {}) => { const c = CASOS[k]; e = { ...nuevo(c.tipo), modo: 'completo', caso: k, voto: e.caso === k ? e.voto : null, cliente: `${c.titulo} (ficticio)`, v: { ...c.v, ...cambios } }; guardar(); pintarFormulario(); pintarResultado(); pintarCaso(); };
+document.querySelector('.casos').addEventListener('click', (ev) => {
+  const d = ev.target.dataset;
+  if (d.caso) { cargarCaso(d.caso); $('#caso').scrollIntoView({ block: 'nearest' }); }
+  else if (d.voto) { e.voto = d.voto; guardar(); pintarCaso(); pintarResultado(); }
+  else if ('cambio' in d) cargarCaso(e.caso, CASOS[e.caso].prueba[1]);
+  else if ('original' in d) cargarCaso(e.caso);
+});
 
 /* ---------- Gráfico ---------- */
 let escala = null;
@@ -195,7 +223,7 @@ $('#datos').addEventListener('click', (ev) => {
   e.ok[k] = !e.ok[k]; ev.target.setAttribute('aria-pressed', String(e.ok[k])); ev.target.textContent = e.ok[k] ? 'Confirmado' : 'Por confirmar';
   guardar(); pintarResultado();
 });
-const vaciar = () => { e = { ...nuevo(e.tipo), modo: e.modo, ejemplo: false, v: {}, cliente: '' }; guardar(); pintarFormulario(); pintarResultado(); document.getElementById('c-horas').focus(); };
+const vaciar = () => { e = { ...nuevo(e.tipo), modo: e.modo, ejemplo: false, v: {}, cliente: '' }; guardar(); pintarFormulario(); pintarResultado(); pintarCaso(); document.getElementById('c-horas').focus(); };
 $('#vaciar').addEventListener('click', vaciar);
 $('#borrar').addEventListener('click', () => { if (confirm('¿Borrar todos los datos de esta calculadora?')) vaciar(); });
 document.querySelector('.mandos').addEventListener('change', (ev) => {
@@ -203,13 +231,14 @@ document.querySelector('.mandos').addEventListener('change', (ev) => {
   if (name === 'modo') { e.modo = value; modo(); pintarOcultos(true); guardar(); return; }
   if (e.ejemplo) e = { ...nuevo(value), modo: e.modo, cliente: e.cliente };
   else {
+    e.caso = e.voto = null;
     // Conserva los datos del cliente; los supuestos y costes ocultos dependen del tipo.
     for (const [k] of SUPUESTOS) if (k in TIPOS[value].supuestos) delete e.v[k];
     delete e.v.implantacion; e.tipo = value; e.editados = {};
   }
-  guardar(); pintarFormulario(); pintarResultado();
+  guardar(); pintarFormulario(); pintarResultado(); pintarCaso();
 });
 $('#resultado').addEventListener('click', (ev) => { if (ev.target.id === 'imprimir') print(); });
 
-pintarFormulario(); pintarResultado();
+pintarFormulario(); pintarResultado(); pintarCaso();
 })();

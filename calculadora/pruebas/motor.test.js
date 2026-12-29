@@ -10,7 +10,7 @@ test('caso calculado a mano: sin costes ocultos ni descuentos', () => {
   const r = calcular('software', { ...limpio, gasto: 1000, evita: 50, precio: 1200, cuota: 100 }, cero('software'));
   const b = r.escenarios.base;
   cerca(b.beneficio, 6000); cerca(b.coste, 2400); cerca(b.roi, 150); assert.equal(b.recupera, 3); cerca(b.van, 3600);
-  cerca(r.coi, 2400); // esperar 6 meses: se pierden 6 × 500 y se ahorran 6 cuotas de 100
+  cerca(r.coi, 1800); // vale 3.600 en 12 meses, 300 al mes; esperar 6
   cerca(r.equilibrio, 20, .01); // 2.400 / 12.000
 });
 test('el VAN descuenta con la tasa mensual equivalente a la anual', () => {
@@ -39,6 +39,25 @@ test('escenarios ordenados y sin valores rotos en los tres ejemplos', () => {
 test('datos vacíos o absurdos no rompen el cálculo', () => {
   for (const k of Object.keys(TIPOS)) for (const x of [{}, { precio: -5, evita: 900, anos: 99, espera: 999, implantacion: 500 }]) assert.doesNotMatch(JSON.stringify(calcular(k, x)), /NaN|Infinity/);
   assert.equal(calcular('software', {}).veredicto, 'faltan');
+});
+test('coincide con un recálculo independiente hecho en Python a partir de la especificación', () => {
+  const C = require('../casos.js'), antes = { clinicas: { margenVenta: 45 }, fabrica: { paradas: 14 } }, con50 = (k) => calcular(C[k].tipo, { ...C[k].v, ...antes[k], conversion: 50 });
+  const [a, b, d] = ['clinicas', 'fabrica', 'distribuidora'].map(con50);
+  cerca(a.escenarios.base.van, 30599, 1); cerca(a.escenarios.base.coste, 43334, 1); cerca(a.equilibrio, 22, .1); cerca(a.coi, 5700, 60);
+  cerca(b.escenarios.base.van, 16533, 1); cerca(b.escenarios.base.coste, 246964, 1); cerca(b.equilibrio, 55.7, .1); cerca(b.coi, 4000, 60);
+  cerca(d.escenarios.base.van, -85602, 1); assert.equal(d.equilibrio, null);
+});
+test('el coste de inacción nunca supera el valor del proyecto', () => {
+  for (const [k, t] of Object.entries(TIPOS)) for (const espera of [1, 6, 12, 36]) { const r = calcular(k, { ...t.ejemplo, espera }); if (r.coi !== null) assert.ok(r.coi <= r.escenarios.base.van + .01); }
+});
+test('renting: los costes salen del valor del equipo y no hay reventa', () => {
+  const x = { ...TIPOS.equipo.ejemplo, precio: 0, cuota: 2700 };
+  assert.equal(calcular('equipo', x).veredicto, 'faltan');
+  const r = calcular('equipo', { ...x, valorEquipo: 160000 }); cerca(r.c.instalacion, 16000); assert.equal(r.c.residual, 0);
+});
+test('cada caso enseña un veredicto distinto y su cambio hace lo que promete', () => {
+  const C = require('../casos.js'), ver = (k, x) => calcular(C[k].tipo, { ...C[k].v, ...x }).veredicto;
+  assert.deepEqual(Object.keys(C).map((k) => [ver(k), ver(k, C[k].prueba[1])]), [['si', 'depende'], ['depende', 'no'], ['no', 'depende']]);
 });
 test('un importe escrito por el usuario sustituye a la estimación', () => {
   const r = calcular('software', TIPOS.software.ejemplo, { integracion: 1, formacion: 0 });

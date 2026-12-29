@@ -3,12 +3,13 @@
 /* Los porcentajes de las estimaciones son puntos de partida razonados, no medias de mercado.
    Cada estimación es { id, texto, porque, f(v) }: «porque» se enseña al usuario. */
 const base = (v) => v.precio + 12 * v.cuota;
+const valor = (v) => v.precio || v.valorEquipo; // con renting no hay precio de compra
 const horasMes = 160;
 
 const TIPOS = {
   software: {
     nombre: 'Software', precio: 'Implantación y licencias iniciales', cuota: 'Cuota mensual', cuotaDesde: 1,
-    supuestos: { implantacion: 4, arranque: 4, adopcion: 80, conversion: 50, subida: 4, imprevistos: 15, erosion: 0, anos: 3 },
+    supuestos: { implantacion: 4, arranque: 4, adopcion: 80, conversion: 25, subida: 4, imprevistos: 15, erosion: 0, anos: 3 },
     iniciales: [
       { id: 'integracion', texto: 'Integración con otros sistemas', porque: '20 % del coste del primer año', f: (v) => base(v) * .20 },
       { id: 'migracion', texto: 'Migración y limpieza de datos', porque: '10 % del coste del primer año', f: (v) => base(v) * .10 },
@@ -17,6 +18,7 @@ const TIPOS = {
       { id: 'bajon', texto: 'Curva de aprendizaje', porque: '10 % menos de productividad durante un mes', f: (v) => v.usuarios * horasMes * .10 * v.costeHora },
     ],
     mensuales: [
+      { id: 'soporte', texto: 'Soporte y actualizaciones', porque: '18 % anual del pago inicial, solo si no hay cuota', f: (v) => v.cuota > 0 ? 0 : v.precio * .18 / 12 },
       { id: 'mantenimiento', texto: 'Mantenimiento de integraciones', porque: '15 % anual del coste de integración', f: (v) => base(v) * .20 * .15 / 12 },
       { id: 'administracion', texto: 'Administración interna', porque: '8 h al mes', f: (v) => 8 * v.costeHora },
       { id: 'reciclaje', texto: 'Formación de nuevos empleados', porque: '15 % de rotación anual', f: (v) => v.usuarios * 8 * v.costeHora * .15 / 12 },
@@ -26,28 +28,28 @@ const TIPOS = {
   },
   equipo: {
     nombre: 'Maquinaria', precio: 'Precio del equipo', cuota: 'Contrato de mantenimiento o renting, al mes', cuotaDesde: 2,
-    supuestos: { implantacion: 6, arranque: 3, adopcion: 90, conversion: 50, subida: 3, imprevistos: 10, erosion: 0, anos: 5 },
+    supuestos: { implantacion: 6, arranque: 3, adopcion: 90, conversion: 25, subida: 3, imprevistos: 10, erosion: 0, anos: 5 },
     iniciales: [
-      { id: 'instalacion', texto: 'Obra, instalación y acometidas', porque: '10 % del precio', f: (v) => v.precio * .10 },
-      { id: 'transporte', texto: 'Transporte y puesta en marcha', porque: '5 % del precio', f: (v) => v.precio * .05 },
-      { id: 'normativa', texto: 'Seguridad, normativa y permisos', porque: '3 % del precio', f: (v) => v.precio * .03 },
+      { id: 'instalacion', texto: 'Obra, instalación y acometidas', porque: '10 % del precio', f: (v) => valor(v) * .10 },
+      { id: 'transporte', texto: 'Transporte y puesta en marcha', porque: '5 % del precio', f: (v) => valor(v) * .05 },
+      { id: 'normativa', texto: 'Seguridad, normativa y permisos', porque: '3 % del precio', f: (v) => valor(v) * .03 },
       { id: 'paradaInstalacion', texto: 'Parada de producción al instalar', porque: '16 h al coste de parada que indiques', f: (v) => 16 * v.costeParada },
       { id: 'interno', texto: 'Horas del equipo interno', porque: '40 h al mes durante la instalación', f: (v) => 40 * v.implantacion * v.costeHora },
       { id: 'formacion', texto: 'Formación de operarios', porque: '16 h por persona', f: (v) => v.usuarios * 16 * v.costeHora },
       { id: 'bajon', texto: 'Curva de aprendizaje', porque: '15 % menos de productividad durante un mes', f: (v) => v.usuarios * horasMes * .15 * v.costeHora },
     ],
     mensuales: [
-      { id: 'mantenimiento', texto: 'Repuestos y mantenimiento', porque: '5 % anual del precio; 2 % si hay contrato', f: (v) => v.precio * (v.cuota > 0 ? .02 : .05) / 12 },
-      { id: 'energia', texto: 'Energía y consumibles adicionales', porque: '2 % anual del precio', f: (v) => v.precio * .02 / 12 },
-      { id: 'seguro', texto: 'Seguro', porque: '0,5 % anual del precio', f: (v) => v.precio * .005 / 12 },
+      { id: 'mantenimiento', texto: 'Repuestos y mantenimiento', porque: '5 % anual del precio; 2 % si hay contrato', f: (v) => valor(v) * (v.cuota > 0 ? .02 : .05) / 12 },
+      { id: 'energia', texto: 'Energía y consumibles adicionales', porque: '2 % anual del precio', f: (v) => valor(v) * .02 / 12 },
+      { id: 'seguro', texto: 'Seguro', porque: '0,5 % anual del precio', f: (v) => valor(v) * .005 / 12 },
     ],
-    salida: { id: 'salida', texto: 'Desmontaje y retirada', porque: '2 % del precio, al final', f: (v) => v.precio * .02 },
+    salida: { id: 'salida', texto: 'Desmontaje y retirada', porque: '2 % del precio, al final', f: (v) => valor(v) * .02 },
     residual: { id: 'residual', texto: 'Valor de reventa', porque: '15 % del precio, al final', f: (v) => v.precio * .15 },
     ejemplo: { costeHora: 24, usuarios: 8, horas: 120, errores: 180, costeError: 25, paradas: 18, costeParada: 320, precio: 160000, cuota: 0, evita: 65, implantacion: 6 },
   },
   servicio: {
     nombre: 'Servicio', precio: 'Precio del proyecto', cuota: 'Cuota mensual', cuotaDesde: 1,
-    supuestos: { implantacion: 3, arranque: 3, adopcion: 70, conversion: 50, subida: 3, imprevistos: 10, erosion: 15, anos: 3 },
+    supuestos: { implantacion: 3, arranque: 3, adopcion: 70, conversion: 25, subida: 3, imprevistos: 10, erosion: 15, anos: 3 },
     iniciales: [
       { id: 'cambios', texto: 'Aplicar las recomendaciones', porque: '15 % del coste del primer año', f: (v) => base(v) * .15 },
       { id: 'interno', texto: 'Horas del equipo interno', porque: '50 h al mes durante el proyecto', f: (v) => 50 * v.implantacion * v.costeHora },
@@ -65,7 +67,7 @@ const TIPOS = {
 };
 
 const GENERALES = { tasa: 10, espera: 6, crecimiento: 0 };
-const CAMPOS = ['costeHora', 'usuarios', 'horas', 'errores', 'costeError', 'ventas', 'margenVenta', 'paradas', 'costeParada', 'gasto', 'ingresos', 'sustituye', 'precio', 'cuota', 'evita'];
+const CAMPOS = ['costeHora', 'usuarios', 'horas', 'errores', 'costeError', 'ventas', 'margenVenta', 'paradas', 'costeParada', 'gasto', 'ingresos', 'sustituye', 'precio', 'valorEquipo', 'cuota', 'evita'];
 
 // Une lo escrito por el usuario con los valores de partida de cada tipo.
 function completar(tipo, entrada = {}) {
@@ -91,15 +93,15 @@ function perdidas(v) {
 }
 
 // c se calcula una vez con los datos base; los escenarios mueven v y kInicial, no el presupuesto.
-function flujos(tipo, v, c, { kInicial = 1, retraso = 0 } = {}) {
+function flujos(tipo, v, c, { kInicial = 1, kMensual = 1, kReventa = 1 } = {}) {
   const t = TIPOS[tipo], n = v.anos * 12, sal = [], p = perdidas(v);
   const extra = t.iniciales.filter((x) => x.id !== 'bajon').reduce((s, x) => s + c[x.id], 0);
   const inicial = (v.precio + extra) * (1 + v.imprevistos / 100) * kInicial;
-  const mensual = t.mensuales.reduce((s, x) => s + c[x.id], 0);
+  const mensual = t.mensuales.reduce((s, x) => s + c[x.id], 0) * kMensual;
   const meses = Math.max(1, v.implantacion);
   for (let m = 1; m <= n; m++) {
-    const k = m - retraso; let coste = 0, beneficio = 0, libre = 0;
-    if (k >= 1) {
+    const k = m; let coste = 0, beneficio = 0, libre = 0;
+    {
       const sube = (1 + v.subida / 100) ** Math.floor((k - 1) / 12);
       if (k <= meses) coste += inicial / meses;
       if (k === v.implantacion + 1) coste += c.bajon * kInicial;
@@ -114,7 +116,7 @@ function flujos(tipo, v, c, { kInicial = 1, retraso = 0 } = {}) {
         libre += p.tiempo * (1 - v.conversion / 100) * eficaz * crece;
         beneficio += v.ingresos * v.adopcion / 100 * rampa + v.sustituye;
       }
-      if (m === n) { coste += c.salida; beneficio += c.residual || 0; }
+      if (m === n) { coste += c.salida; beneficio += (c.residual || 0) * kReventa; }
     }
     sal.push({ mes: m, coste, beneficio, libre });
   }
@@ -130,7 +132,7 @@ function medir(fl, tasa) {
 }
 
 const ESCENARIOS = {
-  prudente: { ajusta: (v) => ({ ...v, implantacion: Math.ceil(v.implantacion * 1.5), evita: v.evita * .75, adopcion: v.adopcion * .85, ingresos: v.ingresos * .75 }), kInicial: 1.25 },
+  prudente: { ajusta: (v) => ({ ...v, implantacion: Math.ceil(v.implantacion * 1.5), evita: v.evita * .75, adopcion: v.adopcion * .85, conversion: v.conversion / 2, ingresos: v.ingresos * .75 }), kInicial: 1.25, kMensual: 1.15, kReventa: .5 },
   base: { ajusta: (v) => v, kInicial: 1 },
   favorable: { ajusta: (v) => ({ ...v, evita: Math.min(100, v.evita * 1.1), adopcion: Math.min(100, v.adopcion * 1.1), ingresos: v.ingresos * 1.1 }), kInicial: 1 },
 };
@@ -138,12 +140,14 @@ const ESCENARIOS = {
 function calcular(tipo, entrada, editados) {
   const v = completar(tipo, entrada), c = costes(tipo, v, editados), t = TIPOS[tipo], p = perdidas(v);
   const correr = (vv, op) => medir(flujos(tipo, vv, c, op), v.tasa);
-  const esc = Object.fromEntries(Object.entries(ESCENARIOS).map(([k, e]) => [k, correr(e.ajusta(v), { kInicial: e.kInicial })]));
+  const esc = Object.fromEntries(Object.entries(ESCENARIOS).map(([k, e]) => [k, correr(e.ajusta(v), e)]));
   const b = esc.base;
 
-  // COI: valor de decidir hoy menos valor de decidir más tarde, en el mismo plazo.
-  const tarde = correr(v, { retraso: v.espera });
-  const coi = b.van > 0 ? b.van - tarde.van : null;
+  // COI: el VAN repartido en cuotas mensuales iguales (renta equivalente), por los meses de espera.
+  // Quien espera no pierde vida útil del proyecto: pierde lo que este le habría dado en esos meses.
+  // Así el COI nunca supera el valor del proyecto.
+  const des = (meses) => v.tasa > 0 ? 1 - (1 + v.tasa / 100) ** (-meses / 12) : meses;
+  const coi = b.van > 0 ? b.van * des(v.espera) / des(v.anos * 12) : null;
 
   // Punto de equilibrio: qué parte del problema hay que evitar para que el VAN sea cero.
   let equilibrio = null;
@@ -174,13 +178,14 @@ function calcular(tipo, entrada, editados) {
   if (v.errores > 0 && v.ventas > 0) alertas.push('Hay errores y ventas perdidas. Comprueba que el coste de cada error no incluya ya la venta perdida.');
   if (v.usuarios === 0 && hay) alertas.push('Falta indicar cuántas personas la usarán: sin ese dato, la formación y la curva de aprendizaje salen a cero.');
   if (b.van > 0 && esc.prudente.van < 0) alertas.push('En el escenario prudente se pierde dinero. Plantea un piloto, un pago por fases o una garantía.');
-  if (p.tiempo > p.dinero && v.conversion > 50) alertas.push('Casi todo el beneficio es tiempo. Pregunta qué hará la empresa con esas horas: si no reduce gasto ni vende más, no es dinero.');
+  if (p.tiempo > p.dinero && v.conversion > 0) alertas.push('La mayor parte del problema es tiempo. Pregunta qué hará la empresa con esas horas: si no reduce gasto ni vende más, no es dinero.');
 
-  if (tipo === 'equipo' && v.precio === 0 && v.cuota > 0) alertas.push('Con renting y sin precio, los costes estimados sobre el precio salen a cero. Escríbelos a mano en el modo completo.');
+  if (v.paradas > 0 && (v.horas > 0 || v.ventas > 0)) alertas.push('Hay paradas. Comprueba que su coste por hora no incluya sueldos o ventas que ya has contado aparte.');
+  if (v.ventas > 0) alertas.push('¿Las ventas perdidas lo son de verdad? Descuenta las que se recuperan más tarde y las que no podríais atender.');
 
   const lista = [...t.iniciales, ...t.mensuales, t.salida];
   const estimado = lista.reduce((s, x) => typeof (editados || {})[x.id] === 'number' ? s : s + 1, 0);
-  const veredicto = !hay || (v.precio + v.cuota === 0) ? 'faltan' : b.van <= 0 ? 'no' : esc.prudente.van > 0 ? 'si' : 'depende';
+  const veredicto = !hay || (v.precio + v.cuota === 0) || (tipo === 'equipo' && valor(v) === 0) ? 'faltan' : b.van <= 0 ? 'no' : esc.prudente.van > 0 ? 'si' : 'depende';
   return { v, c, perdidas: p, escenarios: esc, coi, equilibrio, riesgo, tipica, alertas, veredicto, estimado, totalPartidas: lista.length };
 }
 
