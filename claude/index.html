@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tu Claude para ventas</title>
+<meta name="description" content="Responde 5 pasos y descarga un Claude preparado para tu trabajo comercial: instrucciones, documentos, skill y guía de montaje.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<main class="container">
+  <header class="header">
+    <h1>Tu Claude, preparado para vender</h1>
+    <p>Responde 5 pasos sobre tu trabajo y descarga todo lo necesario para montarlo en unos 30 minutos.</p>
+    <button type="button" class="enlace" id="verEjemplo">Ver un ejemplo ya hecho</button>
+  </header>
+
+  <ol class="pasos" id="pasos" aria-label="Progreso">
+    <li>Licencia</li><li>Negocio</li><li>Tareas</li><li>Documentos</li><li>Límites</li>
+  </ol>
+
+  <form class="tarjeta" id="formulario" novalidate>
+    <section class="paso" data-paso="1">
+      <h2 tabindex="-1">¿Qué licencia de Claude tienes?</h2>
+      <p class="ayuda">Cambian los menús, la privacidad y la forma de compartir. Hace falta un plan de pago.</p>
+      <div class="opciones" role="radiogroup" aria-label="Licencia">
+        <label><input type="radio" name="licencia" value="individual"><span><b>Individual</b><small>Pro, Max o Ultra. La pagas tú o es solo para ti</small></span></label>
+        <label><input type="radio" name="licencia" value="team"><span><b>Team</b><small>Tu empresa tiene un plan de equipo</small></span></label>
+        <label><input type="radio" name="licencia" value="enterprise"><span><b>Enterprise</b><small>Claude lo administra tu empresa</small></span></label>
+      </div>
+      <p class="nota">Esta versión es para ventas B2B. Llegarán finanzas, operaciones y consultoría.</p>
+    </section>
+
+    <section class="paso" data-paso="2" hidden>
+      <h2 tabindex="-1">Tu trabajo y tu empresa</h2>
+      <p class="ayuda">Una frase corta basta. Claude te preguntará el resto después.</p>
+      <label class="campo" for="rol">Tu puesto<input id="rol" name="rol" maxlength="80" placeholder="responsable comercial" autocomplete="organization-title"></label>
+      <label class="campo" for="empresa"><span>Tu empresa <i>(opcional)</i></span><input id="empresa" name="empresa" maxlength="80" autocomplete="organization"></label>
+      <label class="campo" for="vende">¿Qué vendéis?<input id="vende" name="vende" maxlength="200" placeholder="embalaje industrial a medida"></label>
+      <label class="campo" for="clientes">¿A quién?<input id="clientes" name="clientes" maxlength="200" placeholder="fabricantes de alimentación de 50 a 500 empleados, en España"></label>
+    </section>
+
+    <section class="paso" data-paso="3" hidden>
+      <h2 tabindex="-1">¿En qué quieres que te ayude?</h2>
+      <p class="ayuda">Marca las tareas que más repites. Tendrás un prompt listo para cada una.</p>
+      <div class="opciones cortas" id="tareas" role="group" aria-label="Tareas"></div>
+      <h3>¿Cuál convertimos en skill?</h3>
+      <p class="ayuda">Una skill es un encargo que Claude ya sabe hacer: lo pides en una frase y sigue siempre los mismos pasos.</p>
+      <div class="opciones" id="skills" role="radiogroup" aria-label="Skill"></div>
+    </section>
+
+    <section class="paso" data-paso="4" hidden>
+      <h2 tabindex="-1">¿Con qué documentos trabajas?</h2>
+      <p class="ayuda">No tienes que subir nada aquí. Te diremos cuáles conviene dar a Claude y cómo prepararlos.</p>
+      <div class="opciones cortas" id="docs" role="group" aria-label="Documentos"></div>
+      <h3>¿Dónde guardas tus archivos?</h3>
+      <div class="opciones" role="radiogroup" aria-label="Herramienta de archivos">
+        <label><input type="radio" name="herramienta" value="google"><span><b>Google Drive</b></span></label>
+        <label><input type="radio" name="herramienta" value="microsoft"><span><b>Microsoft 365</b><small>OneDrive, SharePoint</small></span></label>
+        <label><input type="radio" name="herramienta" value="ninguna"><span><b>Otro sitio</b><small>Mi ordenador, un CRM…</small></span></label>
+      </div>
+    </section>
+
+    <section class="paso" data-paso="5" hidden>
+      <h2 tabindex="-1">Tu estilo y tus límites</h2>
+      <p class="ayuda">Los límites evitan que Claude prometa algo que no puedes cumplir.</p>
+      <h3>¿Cómo tratas a tus clientes?</h3>
+      <div class="opciones" role="radiogroup" aria-label="Trato">
+        <label><input type="radio" name="trato" value="usted" checked><span><b>De usted</b></span></label>
+        <label><input type="radio" name="trato" value="tu"><span><b>De tú</b></span></label>
+      </div>
+      <h3>¿Qué tono usas?</h3>
+      <div class="opciones" role="radiogroup" aria-label="Tono">
+        <label><input type="radio" name="tono" value="cercano" checked><span><b>Cercano</b></span></label>
+        <label><input type="radio" name="tono" value="formal"><span><b>Formal</b></span></label>
+        <label><input type="radio" name="tono" value="directo"><span><b>Muy breve</b></span></label>
+      </div>
+      <div class="dos">
+        <label class="campo" for="descuento">Descuento que puedes ofrecer sin permiso (%)<input id="descuento" name="descuento" inputmode="decimal" maxlength="5" placeholder="0"></label>
+        <label class="campo" for="aprueba">Quién aprueba el resto<input id="aprueba" name="aprueba" maxlength="80" placeholder="dirección"></label>
+      </div>
+      <label class="campo" for="evitar"><span>Expresiones que no quieres ver <i>(opcional)</i></span><input id="evitar" name="evitar" maxlength="200" placeholder="solución integral, líder del sector"></label>
+      <label class="campo" for="limites"><span>Otras reglas <i>(opcional, una por línea)</i></span><textarea id="limites" name="limites" rows="3" maxlength="800" placeholder="No menciones a otros clientes por su nombre"></textarea></label>
+    </section>
+
+    <p class="error" id="error" role="alert"></p>
+    <div class="nav">
+      <button type="button" class="btn secundario" id="atras">Anterior</button>
+      <button type="submit" class="btn" id="siguiente">Siguiente</button>
+    </div>
+    <p class="nota">Tus respuestas no se envían ni se guardan: todo ocurre en tu navegador.</p>
+  </form>
+
+  <section class="tarjeta" id="resultado" hidden>
+    <h2 tabindex="-1" id="tituloResultado">Tu paquete está listo</h2>
+    <p class="ayuda" id="resumen"></p>
+    <button type="button" class="btn grande" id="descargar">Descargar el paquete (ZIP)</button>
+    <ol class="que-hacer">
+      <li>Descomprime el archivo. Mejor desde un ordenador.</li>
+      <li>Abre <b>EMPIEZA_AQUI.html</b> con doble clic.</li>
+      <li>Sigue los pasos. La guía tiene botones para copiar cada texto.</li>
+    </ol>
+    <h3>Míralo antes de descargar</h3>
+    <div class="pestanas" role="tablist" id="pestanas"></div>
+    <div id="vista" role="tabpanel" tabindex="0"></div>
+    <div class="nav">
+      <button type="button" class="btn secundario" id="modificar">Modificar respuestas</button>
+      <button type="button" class="btn secundario" id="reiniciar">Empezar de nuevo</button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p>Más recursos de IA para ventas en <a href="https://modernsalesia.substack.com/" target="_blank" rel="noopener">Modern Salesia</a>.</p>
+    <p>Creado por Francisco Javier López Martín. Herramienta independiente, sin relación con Anthropic. Menús de Claude revisados el <span id="fecha"></span>.</p>
+  </footer>
+</main>
+<script src="datos/licencias.js"></script>
+<script src="datos/ventas.js"></script>
+<script src="generador.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
